@@ -1,0 +1,42 @@
+{
+  "spec_version": "1.0",
+  "model_id": "hf_chronos3_mini",
+  "version": "1.0.0",
+  "status": "candidate",
+  "family": "foundation",
+  "backend": "huggingface",
+  "adapter": "engine.adapters.hf_chronos3:Chronos3Adapter",
+  "requires_training": false,
+  "capabilities": {
+    "known_future_covariates": true,
+    "past_covariates": true,
+    "static_features": false,
+    "multivariate_targets": true,
+    "probabilistic": true,
+    "max_context_steps": 32768,
+    "max_horizon": null
+  },
+  "runtime": {
+    "device": "cpu",
+    "python_packages": {
+      "chronos-forecasting": "==<validated-version>",
+      "torch": "==<validated-version>"
+    }
+  },
+  "train": null,
+  "predict": {
+    "multivariate": false,
+    "max_context_steps": 2048,
+    "extra_kwargs": {}
+  },
+  "artifact": {
+    "source": "huggingface_hub",
+    "repo_id": "amazon/chronos-3-mini",
+    "revision": "<40-character-commit-sha>",
+    "local_dir": "model_store/hf/amazon__chronos-3-mini/<40-character-commit-sha>",
+    "files": [
+      { "path": "config.json", "sha256": "<sha256-after-import>" },
+      { "path": "model.safetensors", "sha256": "<sha256-after-import>" }
+    ]
+  }
+}

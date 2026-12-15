@@ -1,0 +1,17 @@
+{
+  "spec_version": "1.0",
+  "job_id": "sample_daily_demand_predict",
+  "mode": "predict",
+  "dataset": "configs/datasets/sample_daily_demand.json",
+  "model_registry_dir": "configs/models",
+  "models": ["ag_direct_tabular"],
+  "fallback_models": ["ag_seasonal_naive"],
+  "allowed_status": ["approved"],
+  "trained_models": {
+    "ag_direct_tabular": "model_store/trained/sample_daily_demand/ag_direct_tabular/<학습 run_id>",
+    "ag_seasonal_naive": "model_store/trained/sample_daily_demand/ag_seasonal_naive/<학습 run_id>"
+  },
+  "as_of": null,
+  "output_dir": "runs",
+  "output_format": "csv"
+}

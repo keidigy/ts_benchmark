@@ -1,0 +1,70 @@
+"""모델 관리 JSON 로드, 어댑터 해석, 반입 아티팩트·패키지 버전 확인."""
+from __future__ import annotations
+
+import importlib
+import importlib.metadata as md
+from pathlib import Path
+from typing import Any
+
+from .specs import SpecError, file_sha256, load_json, validate_model_spec
+
+ALLOWED_ADAPTER_PREFIX = "engine.adapters."   # JSON으로 임의 코드를 불러오지 못하게 제한
+
+
+def load_registry(model_dir: str | Path) -> dict[str, dict[str, Any]]:
+    reg: dict[str, dict[str, Any]] = {}
+    for path in sorted(Path(model_dir).glob("*.json")):
+        spec = validate_model_spec(load_json(path))
+        if spec["model_id"] in reg:
+            raise SpecError("registry", [f"model_id 중복: {spec['model_id']}"])
+        reg[spec["model_id"]] = spec
+    return reg
+
+
+def get_model(reg: dict[str, dict[str, Any]], model_id: str, allowed_status: list[str]) -> dict[str, Any]:
+    if model_id not in reg:
+        raise SpecError("registry", [f"등록되지 않은 모델: {model_id}"])
+    spec = reg[model_id]
+    if spec["status"] not in allowed_status:
+        raise SpecError("registry", [f"{model_id} 상태 {spec['status']}는 이 작업에서 허용되지 않음 {allowed_status}"])
+    return spec
+
+
+def adapter_class(spec: dict[str, Any]):
+    module, cls = spec["adapter"].split(":")
+    if not module.startswith(ALLOWED_ADAPTER_PREFIX):
+        raise SpecError(spec["model_id"], [f"허용되지 않은 어댑터 경로: {module}"])
+    return getattr(importlib.import_module(module), cls)
+
+
+def verify_artifact(spec: dict[str, Any], base_dir: Path) -> list[dict[str, str]]:
+    """반입 시 기록한 sha256과 실제 파일이 같은지 확인. 다르면 로드하지 않는다."""
+    art = spec.get("artifact")
+    if not art:
+        return []
+    root, checked = Path(base_dir) / art["local_dir"], []
+    for f in art["files"]:
+        path = root / f["path"]
+        if not path.is_file():
+            raise FileNotFoundError(f"{spec['model_id']}: 반입 파일 없음 {path}")
+        actual = file_sha256(path)
+        if actual != f["sha256"]:
+            raise SpecError(spec["model_id"], [f"해시 불일치 {f['path']}: 기록 {f['sha256'][:12]}…, 실제 {actual[:12]}…"])
+        checked.append({"path": f["path"], "sha256": actual})
+    return checked
+
+
+def check_packages(spec: dict[str, Any]) -> tuple[dict[str, str], list[str]]:
+    """'==버전'으로 고정한 패키지가 설치 버전과 같은지 확인."""
+    installed, warnings = {}, []
+    for name, pin in (spec.get("runtime", {}).get("python_packages") or {}).items():
+        try:
+            ver = md.version(name)
+        except md.PackageNotFoundError:
+            raise SpecError(spec["model_id"], [f"패키지 미설치: {name}"])
+        installed[name] = ver
+        if not pin.startswith("==") or "<" in pin:
+            warnings.append(f"{name} 버전 고정값이 비어 있음 ({pin}) → 검증 후 '==x.y.z'로 기입")
+        elif ver != pin[2:]:
+            raise SpecError(spec["model_id"], [f"{name} 설치 {ver} ≠ 고정 {pin[2:]}"])
+    return installed, warnings

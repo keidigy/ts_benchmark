@@ -1,0 +1,12 @@
+{
+  "spec_version": "1.0",
+  "job_id": "sample_daily_demand_backtest",
+  "mode": "backtest",
+  "dataset": "configs/datasets/sample_daily_demand.json",
+  "model_registry_dir": "configs/models",
+  "models": ["ag_seasonal_naive", "ag_direct_tabular", "hf_chronos2"],
+  "baseline_model": "ag_seasonal_naive",
+  "allowed_status": ["approved", "candidate"],
+  "output_dir": "runs",
+  "output_format": "csv"
+}

@@ -1,0 +1,150 @@
+# ts_benchmark
+
+시계열 예측 모델 비교와 운영 예측 대시보드를 위한 프로젝트 초안입니다. 첨부된 `ts_forecast_kit-1.zip`의 실행 코드를 출발점으로 가져왔고, [구현 계획](docs/IMPLEMENTATION_PLAN.md)에 다음 단계의 계약과 작업 순서를 정리했습니다.
+
+## 현재 상태
+
+- `engine/`, `configs/`, `tools/`, `tests/`는 제공된 키트의 코드입니다. 기존 백테스트 예시는 Chronos-2를 사용하며, 실제 패키지 없이 가짜 모델로 배선만 검증한 상태입니다.
+- 앞으로 사용하는 파운데이션 모델은 **Chronos-3**입니다. `configs/examples/hf_chronos3_mini.template.json`은 모델 반입 뒤 완성할 설정 예시이며, 아직 활성 모델 레지스트리에 등록하지 않았습니다. `engine/adapters/hf_chronos2.py`와 기존 설정은 이전 키트의 참고 자료입니다.
+- `engine/preprocess/`, `dashboard/`, `processed/`, `model_store/`, `runs/`는 계획에 맞춰 만든 폴더입니다. 전처리, Chronos-3 어댑터, 대시보드는 아직 구현되지 않았습니다.
+
+## 폴더
+
+```text
+configs/{datasets,models,jobs,examples}/  데이터·모델·작업 계약과 예시
+engine/{adapters,preprocess}/         실행 엔진, 모델 연결 코드, 전처리 예정 위치
+dashboard/                           조회 화면 예정 위치
+data/                                원본 예시 데이터
+processed/                           정제 Parquet와 전처리 기록 (실행 산출물)
+model_store/{hf,trained}/            반입 가중치와 학습 모델 (실행 산출물)
+runs/                                예측·지표·게시 포인터 (실행 산출물)
+tools/                               예시 데이터와 HF 모델 반입 도구
+tests/                               기존 키트의 가짜 모델 검증
+docs/                                구현 계획과 원본 설계 문서
+```
+
+## 기존 키트의 연결 흐름 확인
+
+Python 환경에 `pandas`, `numpy`가 준비되어 있다면 `python -m tests.test_kit`으로 기존 배선 테스트를 실행할 수 있습니다. 이는 실제 AutoGluon 또는 Chronos 성능 검증이 아닙니다.
+
+실제 패키지와 가중치 없이 기본 백테스트 작업을 실행하면 모델별 실패가 실행 기록에 남습니다. Chronos-3 설정과 작업은 어댑터 구현, 패키지 버전 고정, 모델 커밋 및 파일 해시 기록을 끝낸 뒤 활성화합니다.
+
+## 참고
+
+- [상세 구현 계획](docs/IMPLEMENTATION_PLAN.md)
+- [기존 프레임워크 명세](docs/reference/legacy_framework_spec.md) — 첨부 문서의 보관본이며 현재 구현 지침으로 자동 적용하지 않습니다.
+- [Chronos-3 공식 저장소](https://github.com/amazon-science/chronos-forecasting)
+- [Chronos-3 mini 모델 카드](https://huggingface.co/amazon/chronos-3-mini)
+
+---
+
+## 원본 키트 README (참고)
+
+데이터셋마다 **데이터셋 JSON**을, 모델마다 **모델 관리 JSON**을 두고, 둘을 묶는 **작업 JSON**으로 실행합니다.
+엔진 코드는 바꾸지 않고 JSON만 추가해 새 데이터와 새 모델을 붙이는 구조입니다.
+
+```
+configs/
+  datasets/<dataset_id>.json   # 데이터 계약: 컬럼 역할, 주기, 예측 기간, TVT·Test 구간
+  models/<model_id>.json       # 모델 계약: 호출 어댑터, 지원 기능, 학습·추론 인자, 반입 가중치 해시
+  jobs/<job_id>.json           # 실행 단위: 어떤 데이터에 어떤 모델을 어떤 모드로
+engine/
+  specs.py      설정 검증 (역할 중복, 구간 겹침, 분위수, 모델 상태 등)
+  data.py       적재·결측 처리·시점 분할 — 누수 방지 로직은 여기 한 곳에만 있음
+  adapters/     모델별 호출 차이를 흡수 (autogluon_ts.py, hf_chronos2.py)
+  registry.py   모델 JSON 로드, 어댑터 허용 경로 제한, 가중치 해시·패키지 버전 확인
+  evaluate.py   품질 게이트, MAE·Pinball loss·구간 포함률, 기준 모델 대비 비율
+  run_job.py    backtest / train / predict 실행
+tools/
+  fetch_hf_model.py   [인터넷 가능한 승인 환경 전용] 커밋 고정 다운로드 + sha256 목록 생성
+  make_sample_data.py 예시 데이터 생성
+tests/
+  test_kit.py   가짜 모델 모듈로 배선 확인 (python -m tests.test_kit)
+```
+
+## 1. 데이터셋 JSON
+
+| 항목 | 설명 |
+|---|---|
+| `source` | `type=file`, `format=csv/parquet`, `path`. DB 연계는 읽기 권한 승인 후 추가 |
+| `schema.timestamp_column` / `timestamp_format` / `timezone` | 시각 컬럼과 해석 기준. 시간대가 붙은 값은 `timezone`으로 바꾼 뒤 벽시계 시각으로 통일 |
+| `schema.frequency` | pandas 주기 문자열 (`D`, `h`, `15min`, `W`, `MS` …) |
+| `schema.series_id_columns` | 시계열을 구분하는 컬럼들. 비우면 단일 시계열 |
+| `schema.targets[]` | 예측 대상. `non_negative=true`면 음수 예측을 0으로 보정하고 기록 |
+| `covariates.known_future[]` | 예측 발행 시점에 **미래 값까지 확정된** 변수 (캘린더, 발행된 예보, 확정 계획). `availability`에 근거 기재 |
+| `covariates.past_only[]` | 과거 값만 아는 변수 (재고, 실측 센서값 등) |
+| `covariates.static[]` | 시계열별 고정 속성 (지역, 품목군) |
+| `quality` | 중복·누락 시각·target 결측·공변량 결측 처리 정책, 최소 이력 길이 |
+| `forecast` | `horizon`(스텝 수), `quantile_levels`, `seasonal_period` |
+| `splits` | `train`, `validation`, `test` 구간. **양끝 포함**, 일 단위 미만 데이터는 시각까지 명시 |
+| `backtest` | `origin_step`(Test 예측 시점 간격, 스텝), `max_context_steps` |
+
+### TVT와 Test 구간 해석
+
+```
+|──── train ────|── validation ──|──────────── test ────────────|
+                                 ↑ o1 ↑ o2 ↑ o3 …  (origin_step 간격의 예측 시점)
+ML  : train으로 학습, validation으로 검증 → (refit_full이면 train+validation 재학습) → 고정
+FM  : 학습 없음. train/validation은 쓰지 않고 각 예측 시점까지의 이력만 컨텍스트로 사용
+공통: 모든 모델이 같은 예측 시점 o에서, o까지의 데이터만 보고 (o, o+horizon]을 예측
+```
+
+- 첫 예측 시점은 `test.start` 직전 스텝, 마지막은 예측 대상이 `test.end`를 넘지 않는 시점입니다.
+- AutoGluon에는 validation 구간을 `num_val_windows × horizon` 검증 창으로 바꿔 넘깁니다.
+  구간 길이가 horizon의 배수가 아니면 앞쪽 남는 스텝은 학습에만 쓰이고, manifest의 `fit.note`에 기록됩니다.
+- Test 구간 안에서 재학습하지 않습니다. 운영 재학습 주기는 별도 `train` 작업으로 관리합니다.
+- 검증 규칙: 구간 겹침 금지, validation·test 길이 ≥ horizon, 컬럼 역할 중복 금지.
+
+## 2. 모델 관리 JSON
+
+| 항목 | 설명 |
+|---|---|
+| `model_id`, `version`, `status` | `candidate` → 비교 실험, `approved` → 운영 작업 허용, `retired` → 사용 중지 |
+| `backend`, `adapter` | `engine.adapters.<모듈>:<클래스>`. 이 경로 밖의 코드는 로드하지 않음 |
+| `requires_training` | ML은 true, 제로샷 파운데이션 모델은 false |
+| `capabilities` | 공변량·static·다변량 지원 여부, 최대 컨텍스트·예측 길이. 지원하지 않는 입력은 해당 모델에서 빼고 기록 |
+| `runtime` | 장치, 시드, 시간 제한, **검증한 패키지 버전(`==x.y.z`)**. 설치 버전이 다르면 실행 거부 |
+| `train` | AutoGluon `fit()` 인자 (모델을 명시해 프리셋의 자동 다운로드를 피함) |
+| `predict` | 추론 인자. Chronos-2는 `multivariate`, `max_context_steps`, `extra_kwargs` |
+| `artifact` | HF 모델만: `repo_id`, 40자리 `revision`, `local_dir`, 파일별 `sha256`. 해시가 다르면 로드하지 않음 |
+
+새 모델 추가 절차: ① `engine/adapters/`에 어댑터 클래스 추가(표준 출력 형식만 지키면 됨) ② 모델 JSON 등록(`candidate`)
+③ 백테스트로 기준 모델과 비교 ④ 합의 기준 통과 시 `approved`로 변경.
+
+## 3. 표준 예측 출력
+
+`run_id, dataset_id, model_id, model_version, forecast_origin, item_id, <series_id 컬럼>, target_name,
+target_time, horizon_step, mean, p10, p50, p90` (백테스트는 `actual` 추가)
+
+## 4. 실행
+
+```bash
+python tools/make_sample_data.py
+python -m engine.run_job --job configs/jobs/sample_daily_demand_backtest.json   # 모델 비교
+python -m engine.run_job --job configs/jobs/<train 작업>.json                    # 운영 모델 학습·저장
+python -m engine.run_job --job configs/jobs/sample_daily_demand_predict.json     # 최신 시점 예측
+```
+
+- `backtest` 결과: `runs/<job>/<run_id>/forecasts.csv, metrics.csv, metrics_by_step.csv, manifest.json`
+- `predict`는 입력·설정·모델이 같으면 다시 게시하지 않고(`--force`로 강제), 주 모델 실패 시 `fallback_models`로 게시합니다.
+  모두 실패하면 `LATEST.json`을 바꾸지 않아 화면은 마지막 성공 결과를 '갱신 지연'으로 표시할 수 있습니다.
+- 예시 predict 작업은 `allowed_status=["approved"]`입니다. `ag_direct_tabular`를 백테스트 후 `approved`로 바꾸고,
+  `trained_models`에 train 작업 결과 경로를 넣어야 실행됩니다.
+
+## 5. Hugging Face 모델 반입 (Docker 없이)
+
+1. 인터넷 가능한 승인 환경: `python tools/fetch_hf_model.py --repo amazon/chronos-2 --revision main --out transfer/models --model-spec configs/models/hf_chronos2.json`
+   → 커밋 해시 고정, 필요한 파일만 다운로드, sha256 기록, 모델 JSON의 `artifact` 갱신
+2. 보안 검토 후 `transfer/models/model_store/...`를 운영 서버의 같은 상대 경로로 반입
+3. 운영 서버: `HF_HUB_OFFLINE=1` 상태에서 실행 (run_job.py가 import 전에 설정). 엔진은 해시를 재검증한 뒤 로컬 경로에서만 로드
+
+Python 패키지는 운영 서버와 같은 OS·CPU·Python 버전으로 wheel을 받아 반입하고, 인터넷 없는 서버에서 새 가상환경에 설치합니다.
+
+## 6. 확인 범위와 주의
+
+- `tests/test_kit.py`는 **가짜 AutoGluon·Chronos 모듈**로 설정 검증, 시점 분할, 누수 방지, 출력 형식, 해시 검증,
+  멱등 재실행, 대체 모델 게시만 확인합니다. 실제 모델 호출과 성능은 대상 서버에 실 패키지와 가중치를 설치한 뒤 확인해야 합니다.
+- 개발 환경은 pandas 3.1에서 확인했습니다. 운영 버전은 AutoGluon이 지원하는 pandas 버전으로 고정하세요.
+- 일광절약시간이 있는 시간대의 시간 단위 데이터는 벽시계 시각에 중복·누락이 생기므로 `timezone`을 UTC로 두는 것을 권장합니다.
+- Chronos 패키지 3.0에는 Chronos-3가 추가됐습니다. 쓰려면 같은 방식으로 전용 어댑터와 모델 JSON을 추가해 비교하세요.
+  텍스트로 예측을 조정하는 기능은 외부 LLM 호출이 필요해 이 구성에서는 제외합니다.

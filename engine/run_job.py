@@ -1,0 +1,217 @@
+"""작업 실행기.
+
+  python -m engine.run_job --job configs/jobs/sample_daily_demand_backtest.json
+  python -m engine.run_job --job configs/jobs/<train 작업>.json
+  python -m engine.run_job --job configs/jobs/sample_daily_demand_predict.json
+
+mode
+- backtest: ML은 train~validation으로 한 번 학습, 모든 모델을 test 구간의 같은 예측 시점에서 비교
+- train   : ML 모델을 학습해 model_store/trained/<dataset>/<model>/<run_id>에 저장
+- predict : 최신 시점(또는 as_of) 1회 예측. models를 순서대로 시도하고 실패 시 fallback_models 사용
+"""
+from __future__ import annotations
+
+import os
+
+# huggingface_hub는 import 시점에 환경변수를 읽으므로 다른 import보다 먼저 설정한다
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
+os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+
+import argparse
+import importlib.metadata as md
+import json
+import traceback
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+
+from .adapters.base import ITEM, qcol
+from .data import actuals_after, latest_origin, load_and_prepare, slice_at, test_origins, train_slice
+from .evaluate import quality_gate, relative_to_baseline, score
+from .registry import adapter_class, check_packages, get_model, load_registry, verify_artifact
+from .specs import DatasetSpec, canonical_hash, check_model_vs_dataset, file_sha256, load_json, validate_job_spec
+
+TRACKED_PACKAGES = ["pandas", "numpy", "autogluon.timeseries", "chronos-forecasting", "torch", "huggingface_hub"]
+
+
+def _versions() -> dict[str, str]:
+    out = {}
+    for name in TRACKED_PACKAGES:
+        try:
+            out[name] = md.version(name)
+        except md.PackageNotFoundError:
+            pass
+    return out
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
+def _write(df: pd.DataFrame, path: Path, fmt: str) -> None:
+    if fmt == "parquet":
+        df.to_parquet(path.with_suffix(".parquet"), index=False)
+    else:
+        df.to_csv(path.with_suffix(".csv"), index=False, encoding="utf-8-sig")
+
+
+def _finalize(pred: pd.DataFrame, origin, model: dict[str, Any], ds: DatasetSpec, run_id: str, id_map) -> pd.DataFrame:
+    pred = pred.sort_values([ITEM, "target_name", "target_time"]).copy()
+    pred["horizon_step"] = pred.groupby([ITEM, "target_name"]).cumcount() + 1
+    pred["forecast_origin"] = origin
+    pred["run_id"], pred["dataset_id"] = run_id, ds.dataset_id
+    pred["model_id"], pred["model_version"] = model["model_id"], model["version"]
+    pred = pred.merge(id_map, on=ITEM, how="left")
+    qs = [qcol(q) for q in ds.quantile_levels]
+    lead = ["run_id", "dataset_id", "model_id", "model_version", "forecast_origin", ITEM, *ds.series_id_columns,
+            "target_name", "target_time", "horizon_step", "mean", *qs]
+    return pred[lead]
+
+
+def _prepare_model(model: dict[str, Any], ds: DatasetSpec, base_dir: Path) -> tuple[Any, dict[str, Any]]:
+    info: dict[str, Any] = {"version": model["version"], "spec_hash": canonical_hash(model)}
+    info["unused_inputs"] = check_model_vs_dataset(model, ds)
+    info["packages"], info["warnings"] = check_packages(model)
+    info["artifact_verified"] = verify_artifact(model, base_dir)
+    return adapter_class(model)(model, ds, base_dir), info
+
+
+def run(job_path: str, base_dir: str = ".", force: bool = False) -> Path:
+    base = Path(base_dir)
+    job = validate_job_spec(load_json(base / job_path))
+    ds_path = base / job["dataset"]
+    ds = DatasetSpec(load_json(ds_path), ds_path)
+    reg = load_registry(base / job["model_registry_dir"])
+    allowed = job.get("allowed_status", ["approved"])
+    fmt = job.get("output_format", "csv")
+    prepared = load_and_prepare(ds, base)
+    data_hash = file_sha256(base / ds.raw["source"]["path"])
+    run_id = f"{_now()}-{canonical_hash([ds.raw, data_hash, job])[:8]}"
+
+    manifest: dict[str, Any] = {
+        "job_id": job["job_id"], "mode": job["mode"], "run_id": run_id,
+        "dataset_id": ds.dataset_id, "dataset_spec_hash": canonical_hash(ds.raw), "data_sha256": data_hash,
+        "dataset_warnings": ds.warnings, "data_report": prepared.report, "packages": _versions(), "models": {},
+    }
+    mode = job["mode"]
+
+    if mode == "predict":
+        return _run_predict(job, ds, reg, allowed, prepared, base, run_id, manifest, fmt, force)
+
+    run_dir = base / job.get("output_dir", "runs") / job["job_id"] / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    origins = test_origins(ds) if mode == "backtest" else []
+    manifest["origins"] = [str(o) for o in origins]
+    forecasts = []
+
+    for model_id in job["models"]:
+        status: dict[str, Any] = {"status": "running"}
+        manifest["models"][model_id] = status
+        try:
+            model = get_model(reg, model_id, allowed)
+            adapter, info = _prepare_model(model, ds, base)
+            status.update(info)
+            adapter.load()
+            if model["requires_training"]:
+                out_dir = (base / "model_store" / "trained" / ds.dataset_id / model_id / run_id) if mode == "train" \
+                    else run_dir / "models" / model_id
+                status["fit"] = adapter.fit(train_slice(prepared, ds), prepared.static, out_dir)
+                status["trained_dir"] = str(out_dir)
+            if mode == "train":
+                status["status"] = "trained" if model["requires_training"] else "skipped (학습 불필요)"
+                continue
+            failed_origins = {}
+            for origin in origins:
+                sl = slice_at(prepared, ds, origin, ds.backtest.get("max_context_steps"))
+                if sl.context.empty:
+                    failed_origins[str(origin)] = "예측 가능한 시계열 없음"
+                    continue
+                pred, errors = quality_gate(adapter.predict(sl, prepared.static), sl, ds)
+                if errors:
+                    failed_origins[str(origin)] = errors
+                    continue
+                forecasts.append(_finalize(pred, origin, model, ds, run_id, prepared.id_map))
+            status["failed_origins"] = failed_origins
+            status["status"] = "completed" if not failed_origins else "completed_with_failures"
+        except Exception as e:  # 한 모델이 실패해도 다른 모델 비교는 계속
+            status.update(status="failed", error=f"{type(e).__name__}: {e}", trace=traceback.format_exc(limit=3))
+
+    if mode == "backtest" and forecasts:
+        fc = pd.concat(forecasts, ignore_index=True)
+        acts = pd.concat([actuals_after(prepared, ds, o).assign(forecast_origin=o) for o in origins], ignore_index=True)
+        fc = fc.merge(acts, on=["forecast_origin", ITEM, "target_name", "target_time"], how="left")
+        _write(fc, run_dir / "forecasts", fmt)
+        scored = fc.dropna(subset=["actual"])
+        overall = score(scored, ds, ["model_id", "target_name"])
+        overall = relative_to_baseline(overall, job["baseline_model"], ["target_name"])
+        _write(overall, run_dir / "metrics", fmt)
+        _write(score(scored, ds, ["model_id", "target_name", "horizon_step"]), run_dir / "metrics_by_step", fmt)
+        manifest["metrics"] = overall.to_dict(orient="records")
+
+    (run_dir / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2, default=str), "utf-8")
+    return run_dir
+
+
+def _run_predict(job, ds, reg, allowed, prepared, base, run_id, manifest, fmt, force) -> Path:
+    origin = latest_origin(prepared, job.get("as_of"))
+    chain = [*job["models"], *job.get("fallback_models", [])]
+    trained = job.get("trained_models", {})
+    run_key = canonical_hash([manifest["dataset_spec_hash"], manifest["data_sha256"], str(origin), chain,
+                              {m: canonical_hash(reg[m]) for m in chain if m in reg}, trained])[:12]
+    job_dir = base / job.get("output_dir", "runs") / job["job_id"]
+    run_dir = job_dir / f"{origin:%Y%m%dT%H%M}_{run_key}"
+    done = run_dir / "manifest.json"
+    if done.exists() and not force and json.loads(done.read_text("utf-8")).get("status") == "published":
+        print(f"이미 같은 입력으로 게시된 결과가 있어 건너뜀: {run_dir}")   # 재실행 시 중복 게시 방지
+        return run_dir
+    run_dir.mkdir(parents=True, exist_ok=True)
+    manifest.update(run_key=run_key, forecast_origin=str(origin), status="failed")
+
+    for i, model_id in enumerate(chain):
+        status: dict[str, Any] = {"order": i, "is_fallback": model_id not in job["models"]}
+        manifest["models"][model_id] = status
+        try:
+            model = get_model(reg, model_id, allowed)
+            adapter, info = _prepare_model(model, ds, base)
+            status.update(info)
+            if model["requires_training"]:
+                if model_id not in trained:
+                    raise RuntimeError("trained_models에 학습 결과 경로가 없음")
+                adapter.load(base / trained[model_id])
+            else:
+                adapter.load()
+            sl = slice_at(prepared, ds, origin, ds.backtest.get("max_context_steps"))
+            status["skipped_series"] = sl.skipped
+            if sl.context.empty:
+                raise RuntimeError("예측 가능한 시계열 없음 (입력 지연 또는 결측)")
+            pred, errors = quality_gate(adapter.predict(sl, prepared.static), sl, ds)
+            if errors:
+                raise RuntimeError(f"품질 게이트 실패: {errors}")
+            out = _finalize(pred, origin, model, ds, run_id, prepared.id_map)
+            _write(out, run_dir / "forecasts", fmt)
+            status["status"] = "published"
+            manifest.update(status="published", published_model=model_id, used_fallback=status["is_fallback"])
+            (job_dir / "LATEST.json").write_text(json.dumps(
+                {"run_dir": str(run_dir), "forecast_origin": str(origin), "model_id": model_id,
+                 "used_fallback": status["is_fallback"]}, ensure_ascii=False, indent=2), "utf-8")
+            break
+        except Exception as e:
+            status.update(status="failed", error=f"{type(e).__name__}: {e}")
+    # 모두 실패하면 LATEST.json을 바꾸지 않는다 → 화면은 마지막 성공 결과를 '갱신 지연'으로 표시
+    (run_dir / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2, default=str), "utf-8")
+    return run_dir
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--job", required=True)
+    ap.add_argument("--base-dir", default=".")
+    ap.add_argument("--force", action="store_true")
+    a = ap.parse_args()
+    print(run(a.job, a.base_dir, a.force))
+
+
+if __name__ == "__main__":
+    main()

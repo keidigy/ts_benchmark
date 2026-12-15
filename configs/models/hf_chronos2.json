@@ -1,0 +1,42 @@
+{
+  "spec_version": "1.0",
+  "model_id": "hf_chronos2",
+  "version": "1.0.0",
+  "status": "candidate",
+  "family": "foundation",
+  "backend": "huggingface",
+  "adapter": "engine.adapters.hf_chronos2:Chronos2Adapter",
+  "requires_training": false,
+  "description": "Chronos-2 제로샷 예측. 승인 반입된 로컬 가중치만 사용",
+  "capabilities": {
+    "known_future_covariates": true,
+    "past_covariates": true,
+    "static_features": false,
+    "multivariate_targets": true,
+    "probabilistic": true,
+    "max_context_steps": 8192,
+    "max_horizon": 1024
+  },
+  "runtime": {
+    "device": "cpu",
+    "random_seed": 123,
+    "python_packages": { "chronos-forecasting": "==<검증한 버전>", "torch": "==<검증한 버전>" }
+  },
+  "train": null,
+  "predict": {
+    "multivariate": false,
+    "max_context_steps": 2048,
+    "extra_kwargs": {}
+  },
+  "artifact": {
+    "source": "huggingface_hub",
+    "repo_id": "amazon/chronos-2",
+    "revision": "29ec3766d36d6f73f0696f85560a422f50e8498c",
+    "license": "apache-2.0",
+    "local_dir": "model_store/hf/amazon__chronos-2/29ec3766d36d6f73f0696f85560a422f50e8498c",
+    "files": [
+      { "path": "config.json", "sha256": "<fetch_hf_model.py 실행 결과로 채움>" },
+      { "path": "model.safetensors", "sha256": "<fetch_hf_model.py 실행 결과로 채움>" }
+    ]
+  }
+}
