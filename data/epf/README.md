@@ -2,6 +2,8 @@
 
 `configs/datasets/epf_{be,de,fr,np,pjm}.json`이 이 폴더의 정규화된 Parquet을 가리킵니다. 각 파일은 52,416개 시간값을 가진 시장별 단일 시계열로, `timestamp`, `market`, `price`, 시장별 하루 전 예보 2개 컬럼을 담습니다. `source/`는 AutoGluon/FEV 배포본의 원본 sequence Parquet이고, 상위 폴더의 `epf_*.parquet`은 엔진에서 읽기 위한 긴 형식 변환본입니다. 원본과 변환본의 SHA-256은 [manifest.json](manifest.json)에 기록했습니다.
 
+변환 후 값 보존과 데이터 품질 점검 결과는 [QUALITY_AUDIT.md](QUALITY_AUDIT.md)에 있습니다.
+
 ## 가져오기
 
 ```bash
