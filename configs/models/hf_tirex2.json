@@ -1,0 +1,47 @@
+{
+  "spec_version": "1.0",
+  "model_id": "hf_tirex2",
+  "version": "1.0.0",
+  "status": "candidate",
+  "family": "foundation",
+  "backend": "huggingface",
+  "adapter": "engine.adapters.hf_additional:TiRex2Adapter",
+  "requires_training": false,
+  "description": "NX-AI/TiRex-2 로컬 가중치 제로샷 예측 (공변량 미사용)",
+  "capabilities": {
+    "known_future_covariates": false,
+    "past_covariates": false,
+    "static_features": false,
+    "multivariate_targets": true,
+    "probabilistic": true,
+    "max_context_steps": 2048,
+    "max_horizon": null
+  },
+  "runtime": {
+    "device": "cpu",
+    "python_packages": {
+      "tirex2": "==<검증한 버전>"
+    }
+  },
+  "train": null,
+  "predict": {
+    "max_context_steps": 2048
+  },
+  "artifact": {
+    "source": "huggingface_hub",
+    "repo_id": "NX-AI/TiRex-2",
+    "revision": "352636173653592b6dceb3fbeee9224ca97952a9",
+    "license": "apache-2.0",
+    "local_dir": "model_store/hf/NX-AI__TiRex-2/352636173653592b6dceb3fbeee9224ca97952a9",
+    "files": [
+      {
+        "path": "config.json",
+        "sha256": "<fetch_hf_model.py 실행 결과로 채움>"
+      },
+      {
+        "path": "model.safetensors",
+        "sha256": "<fetch_hf_model.py 실행 결과로 채움>"
+      }
+    ]
+  }
+}

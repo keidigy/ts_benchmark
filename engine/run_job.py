@@ -128,7 +128,8 @@ def run(job_path: str, base_dir: str = ".", force: bool = False) -> Path:
                 continue
             failed_origins = {}
             for origin in origins:
-                sl = slice_at(prepared, ds, origin, ds.backtest.get("max_context_steps"))
+                sl = slice_at(prepared, ds, origin, ds.backtest.get("max_context_steps"),
+                              require_future_known=bool(adapter.known))
                 if sl.context.empty:
                     failed_origins[str(origin)] = "예측 가능한 시계열 없음"
                     continue
@@ -153,6 +154,18 @@ def run(job_path: str, base_dir: str = ".", force: bool = False) -> Path:
         _write(overall, run_dir / "metrics", fmt)
         _write(score(scored, ds, ["model_id", "target_name", "horizon_step"]), run_dir / "metrics_by_step", fmt)
         manifest["metrics"] = overall.to_dict(orient="records")
+        # 공변량 결측으로 모델별 예측 대상이 달라질 수 있다. 같은 관측치에서만 비교한 지표를 별도 저장한다.
+        keys = ["forecast_origin", ITEM, "target_name", "target_time"]
+        compared = sorted(scored["model_id"].unique())
+        shared = scored.groupby(keys)["model_id"].nunique()
+        shared = shared[shared == len(compared)].index
+        common = scored.set_index(keys).loc[shared].reset_index() if len(shared) else scored.iloc[0:0]
+        if not common.empty:
+            common_metrics = relative_to_baseline(score(common, ds, ["model_id", "target_name"]),
+                                                  job["baseline_model"], ["target_name"])
+            _write(common_metrics, run_dir / "metrics_common", fmt)
+            manifest["metrics_common"] = common_metrics.to_dict(orient="records")
+        manifest["common_sample"] = {"models": compared, "rows_per_model": len(shared)}
 
     (run_dir / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2, default=str), "utf-8")
     return run_dir
@@ -186,7 +199,8 @@ def _run_predict(job, ds, reg, allowed, prepared, base, run_id, manifest, fmt, f
                 adapter.load(base / trained[model_id])
             else:
                 adapter.load()
-            sl = slice_at(prepared, ds, origin, ds.backtest.get("max_context_steps"))
+            sl = slice_at(prepared, ds, origin, ds.backtest.get("max_context_steps"),
+                          require_future_known=bool(adapter.known))
             status["skipped_series"] = sl.skipped
             if sl.context.empty:
                 raise RuntimeError("예측 가능한 시계열 없음 (입력 지연 또는 결측)")

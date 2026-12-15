@@ -49,11 +49,17 @@ def main() -> None:
 
     if a.model_spec:
         spec_path = Path(a.model_spec)
-        spec = json.loads(spec_path.read_text("utf-8"))
         weights = [f for f in files if f["path"].endswith((".json", ".safetensors")) and f["path"] != "artifact_manifest.json"]
-        spec["artifact"].update(revision=commit, local_dir=rel_dir.as_posix(),
-                                files=[{"path": f["path"], "sha256": f["sha256"]} for f in weights])
-        spec_path.write_text(json.dumps(spec, ensure_ascii=False, indent=2), "utf-8")
+        stem = spec_path.stem.removesuffix("_cov")
+        for pair_path in (spec_path.with_name(stem + ".json"), spec_path.with_name(stem + "_cov.json")):
+            if not pair_path.exists():
+                continue
+            spec = json.loads(pair_path.read_text("utf-8"))
+            if spec.get("artifact", {}).get("repo_id") != a.repo:
+                raise ValueError(f"{pair_path}: artifact.repo_id와 --repo가 다름")
+            spec["artifact"].update(revision=commit, local_dir=rel_dir.as_posix(),
+                                    files=[{"path": f["path"], "sha256": f["sha256"]} for f in weights])
+            pair_path.write_text(json.dumps(spec, ensure_ascii=False, indent=2) + "\n", "utf-8")
     print(json.dumps(manifest, indent=2))
 
 

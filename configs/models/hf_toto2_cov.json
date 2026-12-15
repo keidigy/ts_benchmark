@@ -1,0 +1,47 @@
+{
+  "spec_version": "1.0",
+  "model_id": "hf_toto2_cov",
+  "version": "1.0.0",
+  "status": "candidate",
+  "family": "foundation",
+  "backend": "huggingface",
+  "adapter": "engine.adapters.hf_additional:Toto2Adapter",
+  "requires_training": false,
+  "description": "Datadog/Toto-2.0-22m 로컬 가중치 제로샷 예측 (미래 확정 공변량 사용)",
+  "capabilities": {
+    "known_future_covariates": true,
+    "past_covariates": false,
+    "static_features": false,
+    "multivariate_targets": true,
+    "probabilistic": true,
+    "max_context_steps": null,
+    "max_horizon": null
+  },
+  "runtime": {
+    "device": "cpu",
+    "python_packages": {
+      "toto-models": "==<검증한 버전>"
+    }
+  },
+  "train": null,
+  "predict": {
+    "max_context_steps": 2048
+  },
+  "artifact": {
+    "source": "huggingface_hub",
+    "repo_id": "Datadog/Toto-2.0-22m",
+    "revision": "685e4ae3e2be8d8998025e53dd98e7fdcb296a89",
+    "license": "apache-2.0",
+    "local_dir": "model_store/hf/Datadog__Toto-2.0-22m/685e4ae3e2be8d8998025e53dd98e7fdcb296a89",
+    "files": [
+      {
+        "path": "config.json",
+        "sha256": "<fetch_hf_model.py 실행 결과로 채움>"
+      },
+      {
+        "path": "model.safetensors",
+        "sha256": "<fetch_hf_model.py 실행 결과로 채움>"
+      }
+    ]
+  }
+}

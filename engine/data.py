@@ -181,7 +181,8 @@ def latest_origin(p: Prepared, as_of: str | None) -> pd.Timestamp:
 
 
 def slice_at(p: Prepared, ds: DatasetSpec, origin: pd.Timestamp,
-             max_context_steps: int | None = None, history_start: pd.Timestamp | None = None) -> Slice:
+             max_context_steps: int | None = None, history_start: pd.Timestamp | None = None,
+             require_future_known: bool = True) -> Slice:
     """origin 시점에 실제로 알 수 있었던 정보만 잘라 준다 (누수 방지의 단일 지점)."""
     f, off, h, skipped = p.frame, ds.offset, ds.horizon, {}
     ctx = f[f[TS] <= origin]
@@ -198,7 +199,7 @@ def slice_at(p: Prepared, ds: DatasetSpec, origin: pd.Timestamp,
             skipped[item] = f"이력 {n} < 최소 {ds.quality['min_history_steps']}"
 
     future = None
-    if ds.known_future:
+    if ds.known_future and require_future_known:
         fut = f[(f[TS] > origin) & (f[TS] <= origin + h * off) & f[ITEM].isin(items)]
         sizes = fut.groupby(ITEM).size()
         has_nan = set(fut.loc[fut[ds.known_future].isna().any(axis=1), ITEM])

@@ -13,6 +13,12 @@ ALLOWED_ADAPTERS = {
     "huggingface": {
         "engine.adapters.hf_chronos2:Chronos2Adapter",
         "engine.adapters.hf_chronos3:Chronos3Adapter",
+        "engine.adapters.hf_additional:TiRex2Adapter",
+        "engine.adapters.hf_additional:T0GammaAdapter",
+        "engine.adapters.hf_additional:TimestralAdapter",
+        "engine.adapters.hf_additional:TimesFM3Adapter",
+        "engine.adapters.hf_additional:Toto2Adapter",
+        "engine.adapters.hf_additional:Moirai2Adapter",
     },
 }
 

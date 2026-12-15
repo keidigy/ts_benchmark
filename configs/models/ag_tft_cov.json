@@ -1,0 +1,41 @@
+{
+  "spec_version": "1.0",
+  "model_id": "ag_tft_cov",
+  "version": "1.0.0",
+  "status": "candidate",
+  "family": "ml",
+  "backend": "autogluon_timeseries",
+  "adapter": "engine.adapters.autogluon_ts:AutoGluonTSAdapter",
+  "requires_training": true,
+  "description": "AutoGluon TFT 예측. 대상 데이터로 학습 (공변량 사용)",
+  "capabilities": {
+    "known_future_covariates": true,
+    "past_covariates": true,
+    "static_features": true,
+    "multivariate_targets": false,
+    "probabilistic": true,
+    "max_context_steps": null,
+    "max_horizon": null
+  },
+  "runtime": {
+    "device": "cpu",
+    "random_seed": 123,
+    "time_limit_sec": 3600,
+    "python_packages": {
+      "autogluon.timeseries": "==1.6.1"
+    }
+  },
+  "train": {
+    "hyperparameters": {
+      "TemporalFusionTransformer": {}
+    },
+    "enable_ensemble": false,
+    "eval_metric": "WQL",
+    "refit_full": true,
+    "max_val_windows": 8
+  },
+  "predict": {
+    "model_name": null
+  },
+  "artifact": null
+}

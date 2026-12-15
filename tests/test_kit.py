@@ -83,6 +83,10 @@ def test_backtest(ws: Path):
     for c in fakes.CALLS["ag_predict"] + fakes.CALLS["chronos_predict"]:
         assert c["context_end"] in set(fc["forecast_origin"])          # 컨텍스트가 예측 시점에서 끝남
     met = pd.read_csv(run_dir / "metrics.csv")
+    common = pd.read_csv(run_dir / "metrics_common.csv")
+    assert set(common["model_id"]) == set(met["model_id"])
+    assert common["n"].nunique() == 1
+    assert m["common_sample"]["rows_per_model"] == int(common["n"].iloc[0])
     assert set(met["model_id"]) == {"ag_seasonal_naive", "ag_direct_tabular", "hf_chronos2"}
     assert abs(met.loc[met.model_id == "ag_seasonal_naive", "mae_vs_baseline"].iloc[0] - 1) < 1e-9
     fit = m["models"]["ag_direct_tabular"]["fit"]

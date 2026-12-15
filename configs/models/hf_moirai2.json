@@ -1,0 +1,47 @@
+{
+  "spec_version": "1.0",
+  "model_id": "hf_moirai2",
+  "version": "1.0.0",
+  "status": "candidate",
+  "family": "foundation",
+  "backend": "huggingface",
+  "adapter": "engine.adapters.hf_additional:Moirai2Adapter",
+  "requires_training": false,
+  "description": "Salesforce/moirai-2.0-R-small 로컬 가중치 제로샷 예측 (공변량 미사용)",
+  "capabilities": {
+    "known_future_covariates": false,
+    "past_covariates": false,
+    "static_features": false,
+    "multivariate_targets": false,
+    "probabilistic": true,
+    "max_context_steps": null,
+    "max_horizon": null
+  },
+  "runtime": {
+    "device": "cpu",
+    "python_packages": {
+      "uni2ts": "==<검증한 버전>"
+    }
+  },
+  "train": null,
+  "predict": {
+    "max_context_steps": 2048
+  },
+  "artifact": {
+    "source": "huggingface_hub",
+    "repo_id": "Salesforce/moirai-2.0-R-small",
+    "revision": "30f43ff08c8494f4943ae1521e9d4e94a0fbb389",
+    "license": "cc-by-nc-4.0",
+    "local_dir": "model_store/hf/Salesforce__moirai-2.0-R-small/30f43ff08c8494f4943ae1521e9d4e94a0fbb389",
+    "files": [
+      {
+        "path": "config.json",
+        "sha256": "<fetch_hf_model.py 실행 결과로 채움>"
+      },
+      {
+        "path": "model.safetensors",
+        "sha256": "<fetch_hf_model.py 실행 결과로 채움>"
+      }
+    ]
+  }
+}

@@ -136,3 +136,7 @@ flowchart LR
 ## 모델 어댑터 업데이트 (2026-12-15)
 
 AutoGluon DirectTabular·RecursiveTabular를 초기 ML 비교군으로 지정하고 DeepAR·TFT를 추가 후보로 등록했습니다. 모델별 지원하지 않는 공변량은 제외 이유를 기록합니다. `max_val_windows`로 AutoGluon 검증 횟수를 제한합니다. Hugging Face Chronos-3 mini 제로샷 어댑터와 고정 커밋 모델 JSON을 추가했습니다. 실제 패키지·가중치가 없는 개발 환경에서는 모의 계약 테스트만 실행했습니다. 상세 목록은 [모델 목록](MODEL_ROSTER.md)에 있습니다.
+
+## 2026-12-15: 모델 비교군 확장
+
+Hugging Face 제로샷 후보에 TiRex-2, t0-gamma, Timestral-209M, TimesFM-3, Toto 2.0, Moirai 2.0을 등록했다. 공변량을 지원하는 모델은 기본 ID와 `_cov` ID를 분리했다. 전체 설정과 지원 범위는 [모델 목록](MODEL_ROSTER.md)을 따른다. 공통 평가 행 지표를 추가했고, 패키지·가중치가 없는 환경에서는 모의 객체 계약 테스트만 통과했다. 실모델 실행 검증은 계속 남아 있다.

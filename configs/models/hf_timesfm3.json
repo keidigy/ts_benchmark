@@ -1,0 +1,47 @@
+{
+  "spec_version": "1.0",
+  "model_id": "hf_timesfm3",
+  "version": "1.0.0",
+  "status": "candidate",
+  "family": "foundation",
+  "backend": "huggingface",
+  "adapter": "engine.adapters.hf_additional:TimesFM3Adapter",
+  "requires_training": false,
+  "description": "google/timesfm-3.0-pytorch 로컬 가중치 제로샷 예측 (공변량 미사용)",
+  "capabilities": {
+    "known_future_covariates": false,
+    "past_covariates": false,
+    "static_features": false,
+    "multivariate_targets": true,
+    "probabilistic": true,
+    "max_context_steps": 15360,
+    "max_horizon": null
+  },
+  "runtime": {
+    "device": "cpu",
+    "python_packages": {
+      "timesfm": "==<검증한 버전>"
+    }
+  },
+  "train": null,
+  "predict": {
+    "max_context_steps": 2048
+  },
+  "artifact": {
+    "source": "huggingface_hub",
+    "repo_id": "google/timesfm-3.0-pytorch",
+    "revision": "297aa8f81ab7e152fa70c00de64e2da596d50572",
+    "license": "non-commercial",
+    "local_dir": "model_store/hf/google__timesfm-3.0-pytorch/297aa8f81ab7e152fa70c00de64e2da596d50572",
+    "files": [
+      {
+        "path": "config.json",
+        "sha256": "<fetch_hf_model.py 실행 결과로 채움>"
+      },
+      {
+        "path": "model.safetensors",
+        "sha256": "<fetch_hf_model.py 실행 결과로 채움>"
+      }
+    ]
+  }
+}

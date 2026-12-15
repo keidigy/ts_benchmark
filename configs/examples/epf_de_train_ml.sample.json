@@ -4,7 +4,14 @@
   "mode": "train",
   "dataset": "configs/datasets/epf_de.json",
   "model_registry_dir": "configs/models",
-  "models": ["ag_direct_tabular", "ag_recursive_tabular"],
-  "allowed_status": ["candidate"],
+  "models": [
+    "ag_direct_tabular",
+    "ag_direct_tabular_cov",
+    "ag_recursive_tabular",
+    "ag_recursive_tabular_cov"
+  ],
+  "allowed_status": [
+    "candidate"
+  ],
   "output_dir": "runs"
 }

@@ -1,0 +1,47 @@
+{
+  "spec_version": "1.0",
+  "model_id": "hf_t0_gamma_cov",
+  "version": "1.0.0",
+  "status": "candidate",
+  "family": "foundation",
+  "backend": "huggingface",
+  "adapter": "engine.adapters.hf_additional:T0GammaAdapter",
+  "requires_training": false,
+  "description": "theforecastingcompany/t0-gamma 로컬 가중치 제로샷 예측 (공변량 사용)",
+  "capabilities": {
+    "known_future_covariates": true,
+    "past_covariates": true,
+    "static_features": false,
+    "multivariate_targets": true,
+    "probabilistic": true,
+    "max_context_steps": null,
+    "max_horizon": null
+  },
+  "runtime": {
+    "device": "cpu",
+    "python_packages": {
+      "tfc-t0": "==<검증한 버전>"
+    }
+  },
+  "train": null,
+  "predict": {
+    "max_context_steps": 2048
+  },
+  "artifact": {
+    "source": "huggingface_hub",
+    "repo_id": "theforecastingcompany/t0-gamma",
+    "revision": "fef67abad3eed4f227c7b536a6e8ee4e9ab1080d",
+    "license": "apache-2.0",
+    "local_dir": "model_store/hf/theforecastingcompany__t0-gamma/fef67abad3eed4f227c7b536a6e8ee4e9ab1080d",
+    "files": [
+      {
+        "path": "config.json",
+        "sha256": "<fetch_hf_model.py 실행 결과로 채움>"
+      },
+      {
+        "path": "model.safetensors",
+        "sha256": "<fetch_hf_model.py 실행 결과로 채움>"
+      }
+    ]
+  }
+}

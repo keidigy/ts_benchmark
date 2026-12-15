@@ -4,9 +4,20 @@
   "mode": "backtest",
   "dataset": "configs/datasets/epf_de.json",
   "model_registry_dir": "configs/models",
-  "models": ["ag_seasonal_naive", "ag_direct_tabular", "ag_recursive_tabular", "hf_chronos3_mini"],
+  "models": [
+    "ag_seasonal_naive",
+    "ag_direct_tabular",
+    "ag_direct_tabular_cov",
+    "ag_recursive_tabular",
+    "ag_recursive_tabular_cov",
+    "hf_chronos3_mini",
+    "hf_chronos3_mini_cov"
+  ],
   "baseline_model": "ag_seasonal_naive",
-  "allowed_status": ["approved", "candidate"],
+  "allowed_status": [
+    "approved",
+    "candidate"
+  ],
   "output_dir": "runs",
   "output_format": "parquet"
 }

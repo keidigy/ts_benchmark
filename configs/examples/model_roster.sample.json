@@ -3,17 +3,200 @@
   "purpose": "EPF 전기가격 벤치마크 모델 후보. 실행 job의 models는 enabled 배열을 합쳐 작성",
   "dataset": "configs/datasets/epf_de.json",
   "baseline_models": [
-    {"model_id": "ag_seasonal_naive", "kind": "baseline", "backend": "autogluon_timeseries", "enabled": true}
+    {
+      "model_id": "ag_seasonal_naive",
+      "kind": "baseline",
+      "backend": "autogluon_timeseries",
+      "enabled": true
+    }
   ],
   "ml_models": [
-    {"model_id": "ag_direct_tabular", "model": "DirectTabular", "backend": "autogluon_timeseries", "requires_training": true, "enabled": true},
-    {"model_id": "ag_recursive_tabular", "model": "RecursiveTabular", "backend": "autogluon_timeseries", "requires_training": true, "enabled": true},
-    {"model_id": "ag_deepar", "model": "DeepAR", "backend": "autogluon_timeseries", "requires_training": true, "enabled": false},
-    {"model_id": "ag_tft", "model": "TemporalFusionTransformer", "backend": "autogluon_timeseries", "requires_training": true, "enabled": false}
+    {
+      "model_id": "ag_direct_tabular",
+      "model": "DirectTabular",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": true,
+      "covariates": false
+    },
+    {
+      "model_id": "ag_direct_tabular_cov",
+      "model": "DirectTabular",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": true,
+      "covariates": true
+    },
+    {
+      "model_id": "ag_recursive_tabular",
+      "model": "RecursiveTabular",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": true,
+      "covariates": false
+    },
+    {
+      "model_id": "ag_recursive_tabular_cov",
+      "model": "RecursiveTabular",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": true,
+      "covariates": true
+    },
+    {
+      "model_id": "ag_deepar",
+      "model": "DeepAR",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": false,
+      "covariates": false
+    },
+    {
+      "model_id": "ag_deepar_cov",
+      "model": "DeepAR",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": false,
+      "covariates": true
+    },
+    {
+      "model_id": "ag_tft",
+      "model": "TemporalFusionTransformer",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": false,
+      "covariates": false
+    },
+    {
+      "model_id": "ag_tft_cov",
+      "model": "TemporalFusionTransformer",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": false,
+      "covariates": true
+    }
   ],
   "fm_models": [
-    {"model_id": "hf_chronos3_mini", "repo_id": "amazon/chronos-3-mini", "backend": "huggingface", "zero_shot": true, "enabled": true},
-    {"model_id": "hf_chronos2", "repo_id": "amazon/chronos-2", "backend": "huggingface", "zero_shot": true, "enabled": false}
+    {
+      "model_id": "hf_chronos3_mini",
+      "repo_id": "amazon/chronos-3-mini",
+      "backend": "huggingface",
+      "zero_shot": true,
+      "enabled": true,
+      "covariates": false
+    },
+    {
+      "model_id": "hf_chronos3_mini_cov",
+      "repo_id": "amazon/chronos-3-mini",
+      "backend": "huggingface",
+      "zero_shot": true,
+      "enabled": true,
+      "covariates": true
+    },
+    {
+      "model_id": "hf_chronos2",
+      "repo_id": "amazon/chronos-2",
+      "backend": "huggingface",
+      "zero_shot": true,
+      "enabled": false,
+      "covariates": false
+    },
+    {
+      "model_id": "hf_chronos2_cov",
+      "repo_id": "amazon/chronos-2",
+      "backend": "huggingface",
+      "zero_shot": true,
+      "enabled": false,
+      "covariates": true
+    },
+    {
+      "model_id": "hf_tirex2",
+      "repo_id": "NX-AI/TiRex-2",
+      "backend": "huggingface",
+      "zero_shot": true,
+      "covariates": false,
+      "enabled": false
+    },
+    {
+      "model_id": "hf_tirex2_cov",
+      "repo_id": "NX-AI/TiRex-2",
+      "backend": "huggingface",
+      "zero_shot": true,
+      "covariates": true,
+      "enabled": false
+    },
+    {
+      "model_id": "hf_t0_gamma",
+      "repo_id": "theforecastingcompany/t0-gamma",
+      "backend": "huggingface",
+      "zero_shot": true,
+      "covariates": false,
+      "enabled": false
+    },
+    {
+      "model_id": "hf_t0_gamma_cov",
+      "repo_id": "theforecastingcompany/t0-gamma",
+      "backend": "huggingface",
+      "zero_shot": true,
+      "covariates": true,
+      "enabled": false
+    },
+    {
+      "model_id": "hf_timestral_209m",
+      "repo_id": "mistralai/Timestral-209M",
+      "backend": "huggingface",
+      "zero_shot": true,
+      "covariates": false,
+      "enabled": false
+    },
+    {
+      "model_id": "hf_timestral_209m_cov",
+      "repo_id": "mistralai/Timestral-209M",
+      "backend": "huggingface",
+      "zero_shot": true,
+      "covariates": true,
+      "enabled": false
+    },
+    {
+      "model_id": "hf_timesfm3",
+      "repo_id": "google/timesfm-3.0-pytorch",
+      "backend": "huggingface",
+      "zero_shot": true,
+      "covariates": false,
+      "enabled": false
+    },
+    {
+      "model_id": "hf_timesfm3_cov",
+      "repo_id": "google/timesfm-3.0-pytorch",
+      "backend": "huggingface",
+      "zero_shot": true,
+      "covariates": true,
+      "enabled": false
+    },
+    {
+      "model_id": "hf_toto2",
+      "repo_id": "Datadog/Toto-2.0-22m",
+      "backend": "huggingface",
+      "zero_shot": true,
+      "covariates": false,
+      "enabled": false
+    },
+    {
+      "model_id": "hf_toto2_cov",
+      "repo_id": "Datadog/Toto-2.0-22m",
+      "backend": "huggingface",
+      "zero_shot": true,
+      "covariates": true,
+      "enabled": false
+    },
+    {
+      "model_id": "hf_moirai2",
+      "repo_id": "Salesforce/moirai-2.0-R-small",
+      "backend": "huggingface",
+      "zero_shot": true,
+      "covariates": false,
+      "enabled": false
+    }
   ],
   "execution_note": "enabled는 실험 후보 표시이며 패키지와 HF 가중치 반입 완료를 뜻하지 않음. FM은 AutoGluon 모델로 로드하거나 학습하지 않음"
 }

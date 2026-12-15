@@ -7,10 +7,10 @@
   "backend": "huggingface",
   "adapter": "engine.adapters.hf_chronos2:Chronos2Adapter",
   "requires_training": false,
-  "description": "Chronos-2 제로샷 예측. 승인 반입된 로컬 가중치만 사용",
+  "description": "Chronos-2 제로샷 예측. 승인 반입된 로컬 가중치만 사용 (공변량 미사용)",
   "capabilities": {
-    "known_future_covariates": true,
-    "past_covariates": true,
+    "known_future_covariates": false,
+    "past_covariates": false,
     "static_features": false,
     "multivariate_targets": true,
     "probabilistic": true,
