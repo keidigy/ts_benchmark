@@ -17,7 +17,7 @@ from pathlib import Path
 
 from huggingface_hub import HfApi, snapshot_download
 
-DEFAULT_PATTERNS = ["config.json", "*.safetensors", "*.json", "README.md", "LICENSE*"]
+DEFAULT_PATTERNS = ["config.json", "*.safetensors", "*.json", "*.yaml", "README.md", "LICENSE*"]
 
 
 def sha256(path: Path) -> str:
@@ -49,7 +49,7 @@ def main() -> None:
 
     if a.model_spec:
         spec_path = Path(a.model_spec)
-        weights = [f for f in files if f["path"].endswith((".json", ".safetensors")) and f["path"] != "artifact_manifest.json"]
+        weights = [f for f in files if f["path"].endswith((".json", ".safetensors", ".yaml")) and f["path"] != "artifact_manifest.json"]
         stem = spec_path.stem.removesuffix("_cov")
         for pair_path in (spec_path.with_name(stem + ".json"), spec_path.with_name(stem + "_cov.json")):
             if not pair_path.exists():

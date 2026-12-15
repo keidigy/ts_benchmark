@@ -5,7 +5,7 @@
 ## 현재 상태
 
 - EPF 데이터셋 5종, 전처리, AutoGluon 학습형·통계 모델 및 Hugging Face 제로샷 FM 8종을 등록했습니다. 공변량을 직접 지원하는 모델은 `xxx`와 `xxx_cov`로 나누어 비교합니다. [모델 목록](docs/MODEL_ROSTER.md)을 참고하세요.
-- 실제 AutoGluon DirectTabular 학습·재로드와 Chronos-3 mini 제로샷 추론을 작은 합성 데이터에서 확인했습니다. EPF 전체 성능 검증과 나머지 FM 가중치 반입은 아직 하지 않았습니다. [실행 방법](docs/EXECUTION.md)을 참고하세요.
+- 실제 AutoGluon DirectTabular 학습·재로드와 FM 15개 설정의 한 시점 제로샷 추론을 확인했습니다. EPF 전체 성능 검증은 아직 하지 않았습니다. [38개 모델 실행 준비](docs/FULL_38_SETUP.md)를 참고하세요.
 - 대시보드는 아직 구현되지 않았습니다.
 - 샘플과 EPF 데이터의 학습·검증·평가 기간, 전처리 점검 결과는 [데이터 분할·전처리 점검](docs/PREPROCESS_AUDIT.md)에 정리했습니다.
 

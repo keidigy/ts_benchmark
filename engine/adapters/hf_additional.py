@@ -62,11 +62,10 @@ class TimestralAdapter(ArrayFMAdapter):
 
 class TimesFM3Adapter(ArrayFMAdapter):
     def load(self, trained_dir=None):
-        from timesfm3 import ModelConfig, TimesFM3Evaluator
-        config = ModelConfig(checkpoint_path=str(self.local_dir()),
-                             device=self.spec["runtime"].get("device", "cpu"),
-                             per_core_batch_size=1, local_files_only=True)
-        self.model = TimesFM3Evaluator(config)
+        from timesfm3.torch import TimesFM3Forecaster
+        self.model = TimesFM3Forecaster.from_pretrained(
+            str(self.local_dir()), device=self.spec["runtime"].get("device", "cpu"),
+            per_core_batch_size=1, local_files_only=True)
 
     def forecast_array(self, targets, past, known):
         result = next(iter(self.model.predict_batch(
@@ -94,10 +93,10 @@ class Toto2Adapter(ArrayFMAdapter):
         target = torch.as_tensor(targets[None], device=device)
         mask = torch.isfinite(target)
         ids = torch.zeros((1, targets.shape[0]), dtype=torch.long, device=device)
-        inputs = {"target": target, "target_mask": mask, "series_ids": ids}
+        inputs = {"target": torch.nan_to_num(target), "target_mask": mask, "series_ids": ids}
         if known is not None:
             dynamic = torch.as_tensor(known[None], device=device)
-            inputs.update(known_dynamic=dynamic, known_dynamic_mask=torch.isfinite(dynamic),
+            inputs.update(known_dynamic=torch.nan_to_num(dynamic), known_dynamic_mask=torch.isfinite(dynamic),
                           known_dynamic_series_ids=torch.zeros((1, known.shape[0]), dtype=torch.long, device=device))
         with torch.no_grad():
             result = self.model.forecast(inputs,

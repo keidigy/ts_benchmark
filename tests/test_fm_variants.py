@@ -115,6 +115,7 @@ class TestVariants(unittest.TestCase):
         torch.from_numpy = lambda v: v
         torch.as_tensor = lambda v, device=None: np.asarray(v)
         torch.isfinite = np.isfinite
+        torch.nan_to_num = np.nan_to_num
         torch.zeros = lambda shape, dtype=None, device=None: np.zeros(shape, dtype=dtype)
         torch.long = np.int64
         torch.no_grad = contextlib.nullcontext

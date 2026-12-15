@@ -30,7 +30,7 @@
 
 위 표의 `_cov`는 모델이 직접 처리하는 공변량만 사용한다. AutoGluon의 `covariate_regressor`를 쓰면 다른 모델에도 미래 확정·정적 공변량을 결합할 수 있지만, 이는 별도 회귀 단계를 추가하는 방식이므로 현재 비교 설정에는 포함하지 않았다. [AutoGluon 1.6 모델 목록과 공변량 지원표](https://auto.gluon.ai/1.6/tutorials/timeseries/forecasting-model-zoo.html)를 기준으로 등록했다.
 
-추가 FM은 모두 `candidate` 상태다. Chronos-3 mini는 고정 커밋 가중치와 해시를 로컬에 반입해 실제 추론을 확인했다. 다른 FM은 패키지 버전을 실제 실행 환경에서 검증해 모델 JSON의 `python_packages`에 고정하고, [`tools/fetch_hf_model.py`](../tools/fetch_hf_model.py)로 가중치와 SHA-256을 채워야 한다. 반입 전이나 버전 미기재 상태에서는 실행을 차단한다. 실제 EPF 전체 모델의 추론 속도와 정확도는 아직 검증되지 않았다.
+FM은 모두 `candidate` 상태다. 고정 커밋 가중치 8종과 해시를 로컬에 반입했고, 설정 15개를 샘플 데이터의 한 시점에서 실제 추론했다. 환경별 설치·전체 실행 방법은 [38개 모델 실행 준비](FULL_38_SETUP.md)에 있다. EPF 전체 모델의 추론 속도와 정확도는 아직 검증되지 않았다.
 
 TimesFM-3 가중치는 [비상업적 사용 조건](https://huggingface.co/google/timesfm-3.0-pytorch), Moirai 2.0 가중치는 [CC BY-NC 4.0](https://huggingface.co/Salesforce/moirai-2.0-R-small), Timestral 가중치는 [Modified MIT](https://huggingface.co/mistralai/Timestral-209M)를 따른다. 사용 환경에 맞는 라이선스를 확인해야 한다.
 

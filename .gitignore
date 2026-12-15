@@ -5,6 +5,8 @@ __pycache__/
 .venv/
 .venv-ml/
 .venv-fm/
+.venv-fm-moirai/
+.venv-fm-tirex/
 .env
 .env.*
 !.env.example

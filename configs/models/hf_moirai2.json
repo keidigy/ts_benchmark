@@ -20,7 +20,7 @@
   "runtime": {
     "device": "cpu",
     "python_packages": {
-      "uni2ts": "==<검증한 버전>"
+      "uni2ts": "==2.0.0"
     }
   },
   "train": null,
@@ -36,11 +36,11 @@
     "files": [
       {
         "path": "config.json",
-        "sha256": "<fetch_hf_model.py 실행 결과로 채움>"
+        "sha256": "6b74b03c8ec199fabc352c0203465958142ca468183da68549652734836f853d"
       },
       {
         "path": "model.safetensors",
-        "sha256": "<fetch_hf_model.py 실행 결과로 채움>"
+        "sha256": "fb5652a3db8ea572606221b7cb1e77bb8962b168e4d4cc752cf31ceb04074669"
       }
     ]
   }

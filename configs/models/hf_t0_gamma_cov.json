@@ -20,7 +20,7 @@
   "runtime": {
     "device": "cpu",
     "python_packages": {
-      "tfc-t0": "==<검증한 버전>"
+      "tfc-t0": "==0.6.1"
     }
   },
   "train": null,
@@ -36,11 +36,11 @@
     "files": [
       {
         "path": "config.json",
-        "sha256": "<fetch_hf_model.py 실행 결과로 채움>"
+        "sha256": "8812c71c56ed97c7e765f7381442b98d91a30804a6b8651643d3ff9fde57d942"
       },
       {
         "path": "model.safetensors",
-        "sha256": "<fetch_hf_model.py 실행 결과로 채움>"
+        "sha256": "1603e255629be22ea45518b502f16c55d06821c7090a1a851673e779e9c245a6"
       }
     ]
   }

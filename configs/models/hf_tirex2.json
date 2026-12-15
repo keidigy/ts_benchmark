@@ -20,7 +20,7 @@
   "runtime": {
     "device": "cpu",
     "python_packages": {
-      "tirex2": "==<검증한 버전>"
+      "tirex-2": "==0.5.0"
     }
   },
   "train": null,
@@ -36,11 +36,15 @@
     "files": [
       {
         "path": "config.json",
-        "sha256": "<fetch_hf_model.py 실행 결과로 채움>"
+        "sha256": "e591152ebc5bd7245b5258cd26a52b57c1f6cfe60d6743111856ab0b12f7425e"
+      },
+      {
+        "path": "model-config.yaml",
+        "sha256": "cddbe6d0be4919cb7b0cad747fb19a295264e129d1c0790cf62133b4cb5da727"
       },
       {
         "path": "model.safetensors",
-        "sha256": "<fetch_hf_model.py 실행 결과로 채움>"
+        "sha256": "17760e4eee4c14e0d8bad8b9d9ce6f5076aaeeb9d956a88b8e95cf1493a1c176"
       }
     ]
   }
