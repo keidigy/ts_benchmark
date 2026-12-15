@@ -140,3 +140,5 @@ AutoGluon DirectTabular·RecursiveTabular를 초기 ML 비교군으로 지정하
 ## 2026-12-15: 모델 비교군 확장
 
 Hugging Face 제로샷 후보에 TiRex-2, t0-gamma, Timestral-209M, TimesFM-3, Toto 2.0, Moirai 2.0을 등록했다. 공변량을 지원하는 모델은 기본 ID와 `_cov` ID를 분리했다. 전체 설정과 지원 범위는 [모델 목록](MODEL_ROSTER.md)을 따른다. 공통 평가 행 지표를 추가했고, 패키지·가중치가 없는 환경에서는 모의 객체 계약 테스트만 통과했다. 실모델 실행 검증은 계속 남아 있다.
+
+AutoGluon 학습형 모델에 PerStepTabular, PatchTST, TiDE, WaveNet, DLinear, SimpleFeedForward를 추가했다. 통계 비교군 ETS, AutoARIMA, AutoETS, Theta도 등록했다. 공변량 직접 지원 모델 4종은 `_cov` 설정을 함께 만들었고 전체 비교 작업 예시는 38개 모델 설정을 참조한다.

@@ -204,6 +204,28 @@ def test_ml_and_zero_shot_fm(ws: Path):
     print("✓ RecursiveTabular 학습 및 HF Chronos-3 제로샷 추론 계약")
 
 
+def test_added_autogluon_models(ws: Path):
+    names = ["ag_per_step_tabular", "ag_per_step_tabular_cov", "ag_patch_tst", "ag_patch_tst_cov",
+             "ag_tide", "ag_tide_cov", "ag_wavenet", "ag_wavenet_cov", "ag_dlinear",
+             "ag_simple_feed_forward", "ag_ets", "ag_auto_arima", "ag_auto_ets", "ag_theta"]
+    job = {"spec_version": "1.0", "job_id": "added_ag_train", "mode": "train",
+           "dataset": "configs/datasets/sample_daily_demand.json", "model_registry_dir": "configs/models",
+           "models": names, "allowed_status": ["candidate"]}
+    (ws / "configs/jobs/added_ag_train.json").write_text(json.dumps(job), "utf-8")
+    manifest = json.loads((run("configs/jobs/added_ag_train.json", str(ws)) / "manifest.json").read_text("utf-8"))
+    assert all(v["status"] == "trained" for v in manifest["models"].values()), manifest["models"]
+
+    job.update(job_id="added_ag_backtest", mode="backtest",
+               models=["ag_seasonal_naive", "ag_per_step_tabular_cov", "ag_dlinear"],
+               baseline_model="ag_seasonal_naive", allowed_status=["approved", "candidate"])
+    (ws / "configs/jobs/added_ag_backtest.json").write_text(json.dumps(job), "utf-8")
+    run_dir = run("configs/jobs/added_ag_backtest.json", str(ws))
+    status = json.loads((run_dir / "manifest.json").read_text("utf-8"))["models"]
+    assert all(v["status"] == "completed" for v in status.values()), status
+    assert set(pd.read_csv(run_dir / "metrics.csv")["model_id"]) == set(job["models"])
+    print("✓ AutoGluon 추가 14개 설정 학습·공변량 백테스트 계약")
+
+
 if __name__ == "__main__":
     test_spec_validation()
     ws = setup_workspace()
@@ -213,6 +235,7 @@ if __name__ == "__main__":
         test_train_then_predict(ws)
         test_hourly_minimal(ws)
         test_ml_and_zero_shot_fm(ws)
+        test_added_autogluon_models(ws)
     finally:
         shutil.rmtree(ws, ignore_errors=True)
     print("모든 확인 통과")

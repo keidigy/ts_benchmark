@@ -74,6 +74,86 @@
       "requires_training": true,
       "enabled": false,
       "covariates": true
+    },
+    {
+      "model_id": "ag_per_step_tabular",
+      "model": "PerStepTabular",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": false,
+      "covariates": false
+    },
+    {
+      "model_id": "ag_per_step_tabular_cov",
+      "model": "PerStepTabular",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": false,
+      "covariates": true
+    },
+    {
+      "model_id": "ag_patch_tst",
+      "model": "PatchTST",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": false,
+      "covariates": false
+    },
+    {
+      "model_id": "ag_patch_tst_cov",
+      "model": "PatchTST",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": false,
+      "covariates": true
+    },
+    {
+      "model_id": "ag_tide",
+      "model": "TiDE",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": false,
+      "covariates": false
+    },
+    {
+      "model_id": "ag_tide_cov",
+      "model": "TiDE",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": false,
+      "covariates": true
+    },
+    {
+      "model_id": "ag_wavenet",
+      "model": "WaveNet",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": false,
+      "covariates": false
+    },
+    {
+      "model_id": "ag_wavenet_cov",
+      "model": "WaveNet",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": false,
+      "covariates": true
+    },
+    {
+      "model_id": "ag_dlinear",
+      "model": "DLinear",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": false,
+      "covariates": false
+    },
+    {
+      "model_id": "ag_simple_feed_forward",
+      "model": "SimpleFeedForward",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": false,
+      "covariates": false
     }
   ],
   "fm_models": [
@@ -198,5 +278,39 @@
       "enabled": false
     }
   ],
-  "execution_note": "enabled는 실험 후보 표시이며 패키지와 HF 가중치 반입 완료를 뜻하지 않음. FM은 AutoGluon 모델로 로드하거나 학습하지 않음"
+  "execution_note": "enabled는 실험 후보 표시이며 패키지와 HF 가중치 반입 완료를 뜻하지 않음. FM은 AutoGluon 모델로 로드하거나 학습하지 않음",
+  "statistical_models": [
+    {
+      "model_id": "ag_ets",
+      "model": "ETS",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": false,
+      "covariates": false
+    },
+    {
+      "model_id": "ag_auto_arima",
+      "model": "AutoARIMA",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": false,
+      "covariates": false
+    },
+    {
+      "model_id": "ag_auto_ets",
+      "model": "AutoETS",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": false,
+      "covariates": false
+    },
+    {
+      "model_id": "ag_theta",
+      "model": "Theta",
+      "backend": "autogluon_timeseries",
+      "requires_training": true,
+      "enabled": false,
+      "covariates": false
+    }
+  ]
 }

@@ -1,0 +1,41 @@
+{
+  "spec_version": "1.0",
+  "model_id": "ag_auto_ets",
+  "version": "1.0.0",
+  "status": "candidate",
+  "family": "statistical",
+  "backend": "autogluon_timeseries",
+  "adapter": "engine.adapters.autogluon_ts:AutoGluonTSAdapter",
+  "requires_training": true,
+  "description": "자동 ETS 통계 예측 (공변량 미사용)",
+  "capabilities": {
+    "known_future_covariates": false,
+    "past_covariates": false,
+    "static_features": false,
+    "multivariate_targets": false,
+    "probabilistic": true,
+    "max_context_steps": null,
+    "max_horizon": null
+  },
+  "runtime": {
+    "device": "cpu",
+    "random_seed": 123,
+    "time_limit_sec": 900,
+    "python_packages": {
+      "autogluon.timeseries": "==1.6.1"
+    }
+  },
+  "train": {
+    "hyperparameters": {
+      "AutoETS": {}
+    },
+    "enable_ensemble": false,
+    "eval_metric": "WQL",
+    "refit_full": false,
+    "max_val_windows": 8
+  },
+  "predict": {
+    "model_name": null
+  },
+  "artifact": null
+}

@@ -1,0 +1,41 @@
+{
+  "spec_version": "1.0",
+  "model_id": "ag_per_step_tabular_cov",
+  "version": "1.0.0",
+  "status": "candidate",
+  "family": "ml",
+  "backend": "autogluon_timeseries",
+  "adapter": "engine.adapters.autogluon_ts:AutoGluonTSAdapter",
+  "requires_training": true,
+  "description": "예측 스텝마다 별도 Tabular 회귀 모델 (공변량 사용)",
+  "capabilities": {
+    "known_future_covariates": true,
+    "past_covariates": false,
+    "static_features": true,
+    "multivariate_targets": false,
+    "probabilistic": true,
+    "max_context_steps": null,
+    "max_horizon": null
+  },
+  "runtime": {
+    "device": "cpu",
+    "random_seed": 123,
+    "time_limit_sec": 1800,
+    "python_packages": {
+      "autogluon.timeseries": "==1.6.1"
+    }
+  },
+  "train": {
+    "hyperparameters": {
+      "PerStepTabular": {}
+    },
+    "enable_ensemble": false,
+    "eval_metric": "WQL",
+    "refit_full": true,
+    "max_val_windows": 8
+  },
+  "predict": {
+    "model_name": null
+  },
+  "artifact": null
+}

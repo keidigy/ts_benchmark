@@ -31,6 +31,7 @@ def adapter(mid, cls):
 class TestVariants(unittest.TestCase):
     def test_registry_pairs_and_covariates(self):
         paired = ['ag_direct_tabular', 'ag_recursive_tabular', 'ag_deepar', 'ag_tft',
+                  'ag_per_step_tabular', 'ag_patch_tst', 'ag_tide', 'ag_wavenet',
                   'hf_chronos2', 'hf_chronos3_mini', 'hf_tirex2', 'hf_t0_gamma',
                   'hf_timestral_209m', 'hf_timesfm3', 'hf_toto2']
         for mid in paired:
@@ -41,9 +42,13 @@ class TestVariants(unittest.TestCase):
             self.assertTrue(any(cov['capabilities'][k] for k in
                                 ('known_future_covariates', 'past_covariates', 'static_features')), mid)
             self.assertEqual(plain['adapter'], cov['adapter'])
-        for mid in ('ag_seasonal_naive', 'hf_moirai2'):
+        for mid in ('ag_seasonal_naive', 'ag_dlinear', 'ag_simple_feed_forward',
+                    'ag_ets', 'ag_auto_arima', 'ag_auto_ets', 'ag_theta', 'hf_moirai2'):
             self.assertNotIn(mid + '_cov', REG)
         self.assertFalse(REG['hf_toto2_cov']['capabilities']['past_covariates'])
+        job = json.loads((ROOT / 'configs/examples/epf_de_all_models_backtest.sample.json').read_text())
+        self.assertEqual(len(job['models']), 38)
+        self.assertEqual(set(job['models']), set(REG))
 
     def test_plain_slice_survives_missing_future_covariates(self):
         times = pd.date_range('2025-01-01', periods=121, freq='D')

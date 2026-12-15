@@ -8,7 +8,17 @@
     "ag_direct_tabular",
     "ag_direct_tabular_cov",
     "ag_recursive_tabular",
-    "ag_recursive_tabular_cov"
+    "ag_recursive_tabular_cov",
+    "ag_per_step_tabular",
+    "ag_per_step_tabular_cov",
+    "ag_patch_tst",
+    "ag_patch_tst_cov",
+    "ag_tide",
+    "ag_tide_cov",
+    "ag_wavenet",
+    "ag_wavenet_cov",
+    "ag_dlinear",
+    "ag_simple_feed_forward"
   ],
   "allowed_status": [
     "candidate"
