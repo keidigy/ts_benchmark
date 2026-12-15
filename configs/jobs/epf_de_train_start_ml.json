@@ -1,0 +1,18 @@
+{
+  "spec_version": "1.0",
+  "dataset": "configs/datasets/epf_de.json",
+  "model_registry_dir": "configs/models",
+  "allowed_status": [
+    "approved",
+    "candidate"
+  ],
+  "output_dir": "runs",
+  "output_format": "parquet",
+  "job_id": "epf_de_train_start_ml",
+  "mode": "train",
+  "models": [
+    "ag_seasonal_naive",
+    "ag_direct_tabular",
+    "ag_direct_tabular_cov"
+  ]
+}

@@ -311,8 +311,11 @@ def validate_job_spec(job: dict[str, Any]) -> dict[str, Any]:
     for key in ("job_id", "dataset", "model_registry_dir", "models"):
         if key not in job:
             p.append(f"필수 항목 누락: {key}")
-    if job.get("mode") == "backtest" and job.get("baseline_model") not in job.get("models", []):
+    if job.get("mode") == "backtest" and job.get("baseline_model") is not None \
+            and job["baseline_model"] not in job.get("models", []):
         p.append("baseline_model은 models에 포함돼야 함")
+    if "require_trained_models" in job and not isinstance(job["require_trained_models"], bool):
+        p.append("require_trained_models는 boolean이어야 함")
     if p:
         raise SpecError(f"job {job.get('job_id')}", p)
     return job

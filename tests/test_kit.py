@@ -226,6 +226,69 @@ def test_added_autogluon_models(ws: Path):
     print("✓ AutoGluon 추가 14개 설정 학습·공변량 백테스트 계약")
 
 
+def test_staged_training_and_full_fm_inference(ws: Path):
+    train_job = {"spec_version": "1.0", "job_id": "staged_train", "mode": "train",
+                 "dataset": "configs/datasets/sample_daily_demand.json", "model_registry_dir": "configs/models",
+                 "models": ["ag_seasonal_naive", "ag_direct_tabular_cov", "hf_tirex2"],
+                 "allowed_status": ["approved", "candidate"]}
+    (ws / "configs/jobs/staged_train.json").write_text(json.dumps(train_job), "utf-8")
+    train_dir = run("configs/jobs/staged_train.json", str(ws))
+    trained = json.loads((train_dir / "trained_models.json").read_text("utf-8"))
+    manifest = json.loads((train_dir / "manifest.json").read_text("utf-8"))
+    assert set(trained) == {"ag_seasonal_naive", "ag_direct_tabular_cov"}
+    assert manifest["models"]["hf_tirex2"]["status"] == "skipped_zero_shot"
+    for model_id, rel in trained.items():
+        record = json.loads((ws / rel / "training_manifest.json").read_text("utf-8"))
+        assert record["plan"]["fit_end"] == "2025-06-29 00:00:00"
+        assert record["plan"]["validation_rows"] > 0
+        assert record["model_id"] == model_id
+
+    job = {"spec_version": "1.0", "job_id": "staged_backtest", "mode": "backtest",
+           "dataset": "configs/datasets/sample_daily_demand.json", "model_registry_dir": "configs/models",
+           "models": ["ag_seasonal_naive", "ag_direct_tabular_cov", "hf_chronos2"],
+           "baseline_model": "ag_seasonal_naive", "allowed_status": ["approved", "candidate"],
+           "require_trained_models": True}
+    (ws / "configs/jobs/staged_backtest.json").write_text(json.dumps(job), "utf-8")
+    saved_file = os.path.relpath(train_dir / "trained_models.json", ws)
+    out = run("configs/jobs/staged_backtest.json", str(ws), trained_models_file=saved_file)
+    m = json.loads((out / "manifest.json").read_text("utf-8"))
+    assert len(m["origins"]) == 25
+    assert all(x["status"] == "completed" for x in m["models"].values()), m["models"]
+    assert "fit" not in m["models"]["hf_chronos2"]
+    fc = pd.read_csv(out / "forecasts.csv")
+    assert {"p10", "p50", "p90"} <= set(fc)
+    assert fc.groupby("model_id")["forecast_origin"].nunique().to_dict() == dict.fromkeys(job["models"], 25)
+
+    fm_job = {"spec_version": "1.0", "job_id": "fm_only_backtest", "mode": "backtest",
+              "dataset": job["dataset"], "model_registry_dir": "configs/models", "models": ["hf_chronos2"],
+              "allowed_status": ["candidate"]}
+    (ws / "configs/jobs/fm_only_backtest.json").write_text(json.dumps(fm_job), "utf-8")
+    fm_out = run("configs/jobs/fm_only_backtest.json", str(ws))
+    fm_manifest = json.loads((fm_out / "manifest.json").read_text("utf-8"))
+    assert fm_manifest["models"]["hf_chronos2"]["status"] == "completed"
+    assert len(fm_manifest["origins"]) == 25
+    assert "mae_vs_baseline" not in pd.read_csv(fm_out / "metrics.csv")
+
+    from engine.merge_runs import merge
+    ml_job = {**job, "job_id": "ml_only_backtest", "models": ["ag_seasonal_naive", "ag_direct_tabular_cov"]}
+    (ws / "configs/jobs/ml_only_backtest.json").write_text(json.dumps(ml_job), "utf-8")
+    ml_out = run("configs/jobs/ml_only_backtest.json", str(ws), trained_models_file=saved_file)
+    merged = merge([ml_out, fm_out], ws / job["dataset"], ws / "runs/combined_test", "ag_seasonal_naive")
+    merged_metrics = pd.read_parquet(merged / "metrics_common.parquet")
+    assert set(merged_metrics["model_id"]) == {"ag_seasonal_naive", "ag_direct_tabular_cov", "hf_chronos2"}
+    assert merged_metrics["n"].nunique() == 1
+
+    spec_path = ws / "configs/models/ag_direct_tabular_cov.json"
+    spec = json.loads(spec_path.read_text("utf-8"))
+    spec["version"] = "changed"
+    spec_path.write_text(json.dumps(spec), "utf-8")
+    out = run("configs/jobs/staged_backtest.json", str(ws), trained_models_file=saved_file)
+    m = json.loads((out / "manifest.json").read_text("utf-8"))
+    assert m["models"]["ag_direct_tabular_cov"]["status"] == "failed"
+    assert "설정이 현재 JSON과 다름" in m["models"]["ag_direct_tabular_cov"]["error"]
+    print("✓ train 산출물 재사용·FM 전체 test 추론·환경별 결과 병합·p10/p90 계약")
+
+
 if __name__ == "__main__":
     test_spec_validation()
     ws = setup_workspace()
@@ -236,6 +299,7 @@ if __name__ == "__main__":
         test_hourly_minimal(ws)
         test_ml_and_zero_shot_fm(ws)
         test_added_autogluon_models(ws)
+        test_staged_training_and_full_fm_inference(ws)
     finally:
         shutil.rmtree(ws, ignore_errors=True)
     print("모든 확인 통과")

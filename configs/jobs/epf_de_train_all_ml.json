@@ -1,0 +1,38 @@
+{
+  "spec_version": "1.0",
+  "dataset": "configs/datasets/epf_de.json",
+  "model_registry_dir": "configs/models",
+  "allowed_status": [
+    "approved",
+    "candidate"
+  ],
+  "output_dir": "runs",
+  "output_format": "parquet",
+  "job_id": "epf_de_train_all_ml",
+  "mode": "train",
+  "models": [
+    "ag_seasonal_naive",
+    "ag_direct_tabular",
+    "ag_direct_tabular_cov",
+    "ag_recursive_tabular",
+    "ag_recursive_tabular_cov",
+    "ag_deepar",
+    "ag_deepar_cov",
+    "ag_tft",
+    "ag_tft_cov",
+    "ag_per_step_tabular",
+    "ag_per_step_tabular_cov",
+    "ag_patch_tst",
+    "ag_patch_tst_cov",
+    "ag_tide",
+    "ag_tide_cov",
+    "ag_wavenet",
+    "ag_wavenet_cov",
+    "ag_dlinear",
+    "ag_simple_feed_forward",
+    "ag_ets",
+    "ag_auto_arima",
+    "ag_auto_ets",
+    "ag_theta"
+  ]
+}

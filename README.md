@@ -5,7 +5,7 @@
 ## 현재 상태
 
 - EPF 데이터셋 5종, 전처리, AutoGluon 학습형·통계 모델 및 Hugging Face 제로샷 FM 8종을 등록했습니다. 공변량을 직접 지원하는 모델은 `xxx`와 `xxx_cov`로 나누어 비교합니다. [모델 목록](docs/MODEL_ROSTER.md)을 참고하세요.
-- 실제 패키지와 가중치를 설치한 성능 검증은 아직 하지 않았습니다. 고정 커밋의 가중치 반입과 파일 해시 및 패키지 버전 기록 후 실행할 수 있습니다.
+- 실제 AutoGluon DirectTabular 학습·재로드와 Chronos-3 mini 제로샷 추론을 작은 합성 데이터에서 확인했습니다. EPF 전체 성능 검증과 나머지 FM 가중치 반입은 아직 하지 않았습니다. [실행 방법](docs/EXECUTION.md)을 참고하세요.
 - 대시보드는 아직 구현되지 않았습니다.
 
 ## 폴더
@@ -31,9 +31,9 @@ docs/                                구현 계획과 원본 설계 문서
 
 ## 기존 키트의 연결 흐름 확인
 
-Python 환경에 `pandas`, `numpy`가 준비되어 있다면 `python -m tests.test_kit`으로 기존 배선 테스트를 실행할 수 있습니다. 이는 실제 AutoGluon 또는 Chronos 성능 검증이 아닙니다.
+Python 환경에 `pandas`, `numpy`가 준비되어 있다면 `python -m tests.test_kit`으로 배선 테스트를 실행할 수 있습니다. 이 테스트는 모의 모델을 사용합니다.
 
-실제 패키지와 가중치 없이 백테스트 작업을 실행하면 모델별 실패가 실행 기록에 남습니다. `python -m unittest tests.test_fm_variants tests.test_preprocess`로 신규 모델 계약을 확인할 수 있습니다.
+실제 패키지와 가중치 없이 백테스트 작업을 실행하면 모델별 실패가 실행 기록에 남습니다. `python -m unittest tests.test_fm_variants tests.test_preprocess`로 모델 계약을 확인할 수 있습니다. ML과 FM은 패키지 버전 충돌 때문에 별도 환경에서 실행한 뒤 결과를 병합합니다.
 
 ## 참고
 

@@ -1,0 +1,2 @@
+autogluon.timeseries==1.6.1
+pyarrow==24.0.0

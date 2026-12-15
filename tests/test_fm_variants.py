@@ -17,7 +17,7 @@ from engine.adapters.hf_additional import (
 )
 from engine.data import Prepared, Slice, slice_at
 from engine.registry import adapter_class, load_registry
-from engine.specs import DatasetSpec
+from engine.specs import DatasetSpec, SpecError
 
 ROOT = Path(__file__).resolve().parents[1]
 REG = load_registry(ROOT / 'configs/models')
@@ -64,6 +64,27 @@ class TestVariants(unittest.TestCase):
         self.assertEqual(set(plain.context.item_id), {'a'})
         self.assertIsNone(plain.future_known)
         self.assertTrue(cov.context.empty)
+
+    def test_training_uses_train_history_not_validation_to_meet_minimum(self):
+        from engine.training import training_frame
+        raw = json.loads((ROOT / 'configs/datasets/sample_daily_demand.json').read_text())
+        raw['quality']['min_history_steps'] = 12
+        raw['forecast']['horizon'] = 7
+        raw['splits'] = {'train': {'start': '2023-01-01', 'end': '2023-01-10'},
+                         'validation': {'start': '2023-01-11', 'end': '2023-01-24'},
+                         'test': {'start': '2023-01-25', 'end': '2023-02-07'}}
+        ds = DatasetSpec(raw)
+        times = pd.date_range('2023-01-01', periods=38, freq='D')
+        frame = pd.DataFrame({'item_id': 'a', 'timestamp': times, 'demand': 1.0,
+                              'is_holiday': 0.0, 'promo_plan': 0.0, 'inventory': 3.0})
+        prepared = Prepared(frame, None, pd.DataFrame({'item_id': ['a']}),
+                            pd.Series({'a': times[-1]}))
+        with self.assertRaises(SpecError):
+            training_frame(prepared, ds, REG['ag_direct_tabular'])
+        raw['splits']['validation']['start'] = '2023-01-12'
+        gap_ds = DatasetSpec(raw)
+        with self.assertRaisesRegex(SpecError, '연속이어야'):
+            training_frame(prepared, gap_ds, REG['ag_direct_tabular'])
 
     def test_common_array_adapter_sends_only_selected_covariates(self):
         from engine.adapters.hf_array import ArrayFMAdapter, DECILES

@@ -28,11 +28,13 @@ from typing import Any
 import pandas as pd
 
 from .adapters.base import ITEM, qcol
-from .data import actuals_after, latest_origin, load_and_prepare, slice_at, test_origins, train_slice
-from .evaluate import quality_gate, relative_to_baseline, score
+from .data import actuals_after, latest_origin, load_and_prepare, test_origins
+from .evaluate import relative_to_baseline, score
+from .inference import infer_origin
 from .preprocess import preprocess_dataset
 from .registry import adapter_class, check_packages, get_model, load_registry, verify_artifact
 from .specs import DatasetSpec, canonical_hash, check_model_vs_dataset, file_sha256, load_json, validate_job_spec
+from .training import fit_model, load_trained
 
 TRACKED_PACKAGES = ["pandas", "numpy", "autogluon.timeseries", "chronos-forecasting", "torch", "huggingface_hub"]
 
@@ -79,9 +81,15 @@ def _prepare_model(model: dict[str, Any], ds: DatasetSpec, base_dir: Path) -> tu
     return adapter_class(model)(model, ds, base_dir), info
 
 
-def run(job_path: str, base_dir: str = ".", force: bool = False) -> Path:
+def run(job_path: str, base_dir: str = ".", force: bool = False,
+        trained_models_file: str | None = None) -> Path:
     base = Path(base_dir)
     job = validate_job_spec(load_json(base / job_path))
+    if trained_models_file:
+        saved = load_json(base / trained_models_file)
+        if not isinstance(saved, dict):
+            raise ValueError("trained_models_file은 model_id→저장 경로 JSON 객체여야 함")
+        job["trained_models"] = {**job.get("trained_models", {}), **saved}
     ds_path = base / job["dataset"]
     ds = DatasetSpec(load_json(ds_path), ds_path)
     reg = load_registry(base / job["model_registry_dir"])
@@ -109,31 +117,46 @@ def run(job_path: str, base_dir: str = ".", force: bool = False) -> Path:
     origins = test_origins(ds) if mode == "backtest" else []
     manifest["origins"] = [str(o) for o in origins]
     forecasts = []
+    trained_paths = {}
 
     for model_id in job["models"]:
         status: dict[str, Any] = {"status": "running"}
         manifest["models"][model_id] = status
         try:
             model = get_model(reg, model_id, allowed)
+            if mode == "train" and not model["requires_training"]:
+                status.update(status="skipped_zero_shot", reason="FM은 학습·미세조정 없이 test 구간에서 추론")
+                continue
             adapter, info = _prepare_model(model, ds, base)
             status.update(info)
-            adapter.load()
+            trained_items = None
             if model["requires_training"]:
-                out_dir = (base / "model_store" / "trained" / ds.dataset_id / model_id / run_id) if mode == "train" \
-                    else run_dir / "models" / model_id
-                status["fit"] = adapter.fit(train_slice(prepared, ds), prepared.static, out_dir)
+                saved = job.get("trained_models", {}).get(model_id) if mode == "backtest" else None
+                if mode == "backtest" and job.get("require_trained_models") and not saved:
+                    raise RuntimeError(f"{model_id}: trained_models에 학습 산출물 경로가 없음")
+                if saved:
+                    out_dir = base / saved
+                elif mode == "train":
+                    out_dir = base / "model_store" / "trained" / ds.dataset_id / model_id / run_id
+                else:
+                    out_dir = run_dir / "models" / model_id
+                training = load_trained(adapter, ds, model, out_dir, data_hash) if saved else fit_model(
+                    adapter, prepared, ds, model, out_dir, data_hash)
+                trained_items = training["plan"]["trained_items"]
+                status["training"] = training
+                status["fit"] = training["fit"]
+                status["training_source"] = "reused" if saved else "fitted"
                 status["trained_dir"] = str(out_dir)
+                if mode == "train":
+                    trained_paths[model_id] = os.path.relpath(out_dir, base)
+            else:
+                adapter.load()
             if mode == "train":
-                status["status"] = "trained" if model["requires_training"] else "skipped (학습 불필요)"
+                status["status"] = "trained"
                 continue
             failed_origins = {}
             for origin in origins:
-                sl = slice_at(prepared, ds, origin, ds.backtest.get("max_context_steps"),
-                              require_future_known=bool(adapter.known))
-                if sl.context.empty:
-                    failed_origins[str(origin)] = "예측 가능한 시계열 없음"
-                    continue
-                pred, errors = quality_gate(adapter.predict(sl, prepared.static), sl, ds)
+                pred, sl, errors = infer_origin(adapter, prepared, ds, origin, trained_items)
                 if errors:
                     failed_origins[str(origin)] = errors
                     continue
@@ -143,6 +166,9 @@ def run(job_path: str, base_dir: str = ".", force: bool = False) -> Path:
         except Exception as e:  # 한 모델이 실패해도 다른 모델 비교는 계속
             status.update(status="failed", error=f"{type(e).__name__}: {e}", trace=traceback.format_exc(limit=3))
 
+    if mode == "train":
+        (run_dir / "trained_models.json").write_text(json.dumps(trained_paths, ensure_ascii=False, indent=2), "utf-8")
+
     if mode == "backtest" and forecasts:
         fc = pd.concat(forecasts, ignore_index=True)
         acts = pd.concat([actuals_after(prepared, ds, o).assign(forecast_origin=o) for o in origins], ignore_index=True)
@@ -150,7 +176,8 @@ def run(job_path: str, base_dir: str = ".", force: bool = False) -> Path:
         _write(fc, run_dir / "forecasts", fmt)
         scored = fc.dropna(subset=["actual"])
         overall = score(scored, ds, ["model_id", "target_name"])
-        overall = relative_to_baseline(overall, job["baseline_model"], ["target_name"])
+        if job.get("baseline_model"):
+            overall = relative_to_baseline(overall, job["baseline_model"], ["target_name"])
         _write(overall, run_dir / "metrics", fmt)
         _write(score(scored, ds, ["model_id", "target_name", "horizon_step"]), run_dir / "metrics_by_step", fmt)
         manifest["metrics"] = overall.to_dict(orient="records")
@@ -161,8 +188,9 @@ def run(job_path: str, base_dir: str = ".", force: bool = False) -> Path:
         shared = shared[shared == len(compared)].index
         common = scored.set_index(keys).loc[shared].reset_index() if len(shared) else scored.iloc[0:0]
         if not common.empty:
-            common_metrics = relative_to_baseline(score(common, ds, ["model_id", "target_name"]),
-                                                  job["baseline_model"], ["target_name"])
+            common_metrics = score(common, ds, ["model_id", "target_name"])
+            if job.get("baseline_model"):
+                common_metrics = relative_to_baseline(common_metrics, job["baseline_model"], ["target_name"])
             _write(common_metrics, run_dir / "metrics_common", fmt)
             manifest["metrics_common"] = common_metrics.to_dict(orient="records")
         manifest["common_sample"] = {"models": compared, "rows_per_model": len(shared)}
@@ -196,15 +224,14 @@ def _run_predict(job, ds, reg, allowed, prepared, base, run_id, manifest, fmt, f
             if model["requires_training"]:
                 if model_id not in trained:
                     raise RuntimeError("trained_models에 학습 결과 경로가 없음")
-                adapter.load(base / trained[model_id])
+                training = load_trained(adapter, ds, model, base / trained[model_id])
+                status["training"] = training
+                trained_items = training["plan"]["trained_items"]
             else:
                 adapter.load()
-            sl = slice_at(prepared, ds, origin, ds.backtest.get("max_context_steps"),
-                          require_future_known=bool(adapter.known))
+                trained_items = None
+            pred, sl, errors = infer_origin(adapter, prepared, ds, origin, trained_items)
             status["skipped_series"] = sl.skipped
-            if sl.context.empty:
-                raise RuntimeError("예측 가능한 시계열 없음 (입력 지연 또는 결측)")
-            pred, errors = quality_gate(adapter.predict(sl, prepared.static), sl, ds)
             if errors:
                 raise RuntimeError(f"품질 게이트 실패: {errors}")
             out = _finalize(pred, origin, model, ds, run_id, prepared.id_map)
@@ -227,8 +254,9 @@ def main() -> None:
     ap.add_argument("--job", required=True)
     ap.add_argument("--base-dir", default=".")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--trained-models-file", help="train 작업이 출력한 trained_models.json 경로")
     a = ap.parse_args()
-    print(run(a.job, a.base_dir, a.force))
+    print(run(a.job, a.base_dir, a.force, a.trained_models_file))
 
 
 if __name__ == "__main__":

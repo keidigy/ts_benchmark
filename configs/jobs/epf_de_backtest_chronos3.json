@@ -1,0 +1,17 @@
+{
+  "spec_version": "1.0",
+  "dataset": "configs/datasets/epf_de.json",
+  "model_registry_dir": "configs/models",
+  "allowed_status": [
+    "approved",
+    "candidate"
+  ],
+  "output_dir": "runs",
+  "output_format": "parquet",
+  "job_id": "epf_de_backtest_chronos3",
+  "mode": "backtest",
+  "models": [
+    "hf_chronos3_mini",
+    "hf_chronos3_mini_cov"
+  ]
+}

@@ -14,6 +14,7 @@ from typing import Any
 import pandas as pd
 
 from ..data import Slice
+from ..training import validation_windows
 from .base import ITEM, TS, ForecastAdapter, rename_quantile_columns
 
 
@@ -39,20 +40,7 @@ class AutoGluonTSAdapter(ForecastAdapter):
         return tsdf
 
     def _validation_windows(self) -> tuple[int, int, dict[str, Any]]:
-        h = self.ds.horizon
-        val = self.ds.split("validation")
-        if not val:
-            return 1, h, {"validation": "미지정: 학습 구간 마지막 horizon을 검증에 사용"}
-        steps = self.ds.steps_between(*val)
-        n = max(1, (steps - h) // h + 1)
-        cap = self.spec.get("train", {}).get("max_val_windows")
-        if cap is not None:
-            n = min(n, int(cap))
-        unused = steps - n * h
-        info = {"validation_steps": steps, "num_val_windows": n, "val_step_size": h}
-        if unused:
-            info["note"] = f"검증 구간 앞쪽 {unused}스텝은 검증 창에 들지 않고 학습에만 쓰임"
-        return n, h, info
+        return validation_windows(self.ds, self.spec)
 
     # ---- 학습 / 로드 / 추론 -----------------------------------------------
     def fit(self, train_df, static, out_dir: Path) -> dict[str, Any]:
@@ -82,7 +70,10 @@ class AutoGluonTSAdapter(ForecastAdapter):
                 time_limit=rt.get("time_limit_sec"),
                 random_seed=rt.get("random_seed", 123),
             )
-            predictor.leaderboard().to_csv(out_dir / f"leaderboard_{_safe(target)}.csv", index=False)
+            leaderboard = predictor.leaderboard()
+            if leaderboard.empty:
+                raise RuntimeError(f"{target}: AutoGluon이 학습한 모델이 없음")
+            leaderboard.to_csv(out_dir / f"leaderboard_{_safe(target)}.csv", index=False)
             self.predictors[target] = predictor
         return info
 

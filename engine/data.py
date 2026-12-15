@@ -155,12 +155,14 @@ def _model_targets(f: pd.DataFrame, p: Prepared, ds: DatasetSpec) -> pd.DataFram
 
 
 def train_slice(p: Prepared, ds: DatasetSpec) -> pd.DataFrame:
-    """ML 학습용: train.start ~ (validation.end 또는 train.end), 실측이 있는 행만."""
+    """ML 학습용: 선언된 train·validation 기간의 실측 행만."""
     start, end = ds.split("train")
-    if ds.split("validation"):
-        end = ds.split("validation")[1]
     f = p.frame
-    f = f[(f[TS] >= start) & (f[TS] <= end) & (f[TS] <= f[ITEM].map(p.last_observed))]
+    selected = (f[TS] >= start) & (f[TS] <= end)
+    if ds.split("validation"):
+        val_start, val_end = ds.split("validation")
+        selected |= (f[TS] >= val_start) & (f[TS] <= val_end)
+    f = f[selected & (f[TS] <= f[ITEM].map(p.last_observed))]
     counts = f.groupby(ITEM)[TS].count()
     keep = counts[counts >= ds.quality["min_history_steps"]].index
     return _model_targets(f[f[ITEM].isin(keep)], p, ds)[[ITEM, TS, *ds.targets, *ds.known_future, *ds.past_only]].reset_index(drop=True)
@@ -182,7 +184,7 @@ def latest_origin(p: Prepared, as_of: str | None) -> pd.Timestamp:
 
 def slice_at(p: Prepared, ds: DatasetSpec, origin: pd.Timestamp,
              max_context_steps: int | None = None, history_start: pd.Timestamp | None = None,
-             require_future_known: bool = True) -> Slice:
+             require_future_known: bool = True, eligible_items: list[str] | None = None) -> Slice:
     """origin 시점에 실제로 알 수 있었던 정보만 잘라 준다 (누수 방지의 단일 지점)."""
     f, off, h, skipped = p.frame, ds.offset, ds.horizon, {}
     ctx = f[f[TS] <= origin]
@@ -190,8 +192,13 @@ def slice_at(p: Prepared, ds: DatasetSpec, origin: pd.Timestamp,
         ctx = ctx[ctx[TS] >= history_start]
     at_origin = ctx[ctx[TS] == origin].set_index(ITEM)[ds.targets].notna().all(axis=1)
     items = set(at_origin[at_origin].index)
+    if eligible_items is not None:
+        allowed = set(eligible_items)
+        for item in items - allowed:
+            skipped[item] = "학습 산출물에 없는 시계열"
+        items &= allowed
     for item in set(f[ITEM]) - items:
-        skipped[item] = "예측 시점에 실측값 없음"
+        skipped.setdefault(item, "예측 시점에 실측값 없음")
     counts = ctx[ctx[ITEM].isin(items)].groupby(ITEM)[TS].count()
     for item, n in counts.items():
         if n < ds.quality["min_history_steps"]:
