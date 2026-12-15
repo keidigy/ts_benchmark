@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from .specs import DatasetSpec, SpecError
+from .specs import DatasetSpec, SpecError, file_sha256
 
 ITEM, TS = "item_id", "timestamp"
 
@@ -31,6 +31,9 @@ class Slice:
 def load_and_prepare(ds: DatasetSpec, base_dir: str | Path) -> Prepared:
     sc, q = ds.schema, ds.quality
     path = Path(base_dir) / ds.raw["source"]["path"]
+    expected_sha256 = ds.raw["source"].get("sha256")
+    if expected_sha256 and file_sha256(path) != expected_sha256:
+        raise SpecError(ds.dataset_id, [f"원본 데이터 SHA-256 불일치: {path}"])
     if ds.raw["source"]["format"] == "csv":
         raw = pd.read_csv(path, encoding=ds.raw["source"].get("encoding", "utf-8"))
     else:

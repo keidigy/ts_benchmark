@@ -1,0 +1,104 @@
+{
+  "source": "https://huggingface.co/datasets/autogluon/fev_datasets",
+  "source_revision": "721e58aad9b2d524327f3b8ec5a6b938d00da24f",
+  "upstream": "https://zenodo.org/records/4624805",
+  "license_note": "Zenodo/FEV 표기 other-open; 원본 파일을 저장소에 재배포하지 않음",
+  "timestamp_note": "원 벤치마크가 DST 변경일도 하루 24개가 되도록 만든 현지 벽시계 라벨",
+  "datasets": [
+    {
+      "market": "BE",
+      "rows": 52416,
+      "start": "2011-01-09 00:00:00",
+      "end": "2016-12-31 23:00:00",
+      "columns": [
+        "timestamp",
+        "market",
+        "price",
+        "fr_load_forecast",
+        "fr_generation_forecast"
+      ],
+      "negative_price_rows": 26,
+      "source_sha256": "bc2510dbd25ba670253a36810c30b6c7f1dde033234398b2f8ba9c24734974d8",
+      "normalized_sha256": "38f17bd2162d196811df6c78e2cae5169718e7022eb3c16d1daa48ee57a4dc85",
+      "source_file": "data/epf/source/epf_be.parquet",
+      "normalized_file": "data/epf/epf_be.parquet",
+      "source_url": "https://huggingface.co/datasets/autogluon/fev_datasets/resolve/721e58aad9b2d524327f3b8ec5a6b938d00da24f/epf_be/train-00000-of-00001.parquet"
+    },
+    {
+      "market": "DE",
+      "rows": 52416,
+      "start": "2012-01-09 00:00:00",
+      "end": "2017-12-31 23:00:00",
+      "columns": [
+        "timestamp",
+        "market",
+        "price",
+        "amprion_load_forecast",
+        "wind_solar_forecast"
+      ],
+      "negative_price_rows": 538,
+      "source_sha256": "2c05a5f455cb4be0069e99fe279d8b2d51b5ec265c2eb47c92f228e4c2fc1f04",
+      "normalized_sha256": "61eddc2bf5b172435f95aa0f405e687aa305719ba400bde794e5fa308c16d5e9",
+      "source_file": "data/epf/source/epf_de.parquet",
+      "normalized_file": "data/epf/epf_de.parquet",
+      "source_url": "https://huggingface.co/datasets/autogluon/fev_datasets/resolve/721e58aad9b2d524327f3b8ec5a6b938d00da24f/epf_de/train-00000-of-00001.parquet"
+    },
+    {
+      "market": "FR",
+      "rows": 52416,
+      "start": "2011-01-09 00:00:00",
+      "end": "2016-12-31 23:00:00",
+      "columns": [
+        "timestamp",
+        "market",
+        "price",
+        "load_forecast",
+        "generation_forecast"
+      ],
+      "negative_price_rows": 35,
+      "source_sha256": "ad38ffd01a834b781b640f224f7460d0112a3ca0c419b9043cda196a20efb9ac",
+      "normalized_sha256": "1c0e8d291d6b114302ab0bfd1c6b5405767bf5d72cf833dfdfa47d41c8bbf189",
+      "source_file": "data/epf/source/epf_fr.parquet",
+      "normalized_file": "data/epf/epf_fr.parquet",
+      "source_url": "https://huggingface.co/datasets/autogluon/fev_datasets/resolve/721e58aad9b2d524327f3b8ec5a6b938d00da24f/epf_fr/train-00000-of-00001.parquet"
+    },
+    {
+      "market": "NP",
+      "rows": 52416,
+      "start": "2013-01-01 00:00:00",
+      "end": "2018-12-24 23:00:00",
+      "columns": [
+        "timestamp",
+        "market",
+        "price",
+        "grid_load_forecast",
+        "wind_forecast"
+      ],
+      "negative_price_rows": 0,
+      "source_sha256": "16c7722e8fc3905cccf3652e2a3982133dc0f7ba99d1c83782fe0a8c84de0a7c",
+      "normalized_sha256": "e453705f68fb3ac1059175fd3ed9aca6cc053736138a690f48456068bd02d95d",
+      "source_file": "data/epf/source/epf_np.parquet",
+      "normalized_file": "data/epf/epf_np.parquet",
+      "source_url": "https://huggingface.co/datasets/autogluon/fev_datasets/resolve/721e58aad9b2d524327f3b8ec5a6b938d00da24f/epf_np/train-00000-of-00001.parquet"
+    },
+    {
+      "market": "PJM",
+      "rows": 52416,
+      "start": "2013-01-01 00:00:00",
+      "end": "2018-12-24 23:00:00",
+      "columns": [
+        "timestamp",
+        "market",
+        "price",
+        "system_load_forecast",
+        "comed_load_forecast"
+      ],
+      "negative_price_rows": 93,
+      "source_sha256": "1209b817dff293cfbef895e1dc0deced044f1a7b227bbce2711f1697e0b2d947",
+      "normalized_sha256": "1e1241eaa8d9d54fa54d910ebdf9bf42de34924c4ffa8a6291298289f083a896",
+      "source_file": "data/epf/source/epf_pjm.parquet",
+      "normalized_file": "data/epf/epf_pjm.parquet",
+      "source_url": "https://huggingface.co/datasets/autogluon/fev_datasets/resolve/721e58aad9b2d524327f3b8ec5a6b938d00da24f/epf_pjm/train-00000-of-00001.parquet"
+    }
+  ]
+}

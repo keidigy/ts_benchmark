@@ -23,6 +23,12 @@ tests/                               기존 키트의 가짜 모델 검증
 docs/                                구현 계획과 원본 설계 문서
 ```
 
+## EPF 전기가격 벤치마크 데이터
+
+5개 시장(NP, PJM, BE, FR, DE)의 데이터셋 JSON은 `configs/datasets/epf_*.json`에 있습니다. 로컬 데이터는 `data/epf/`에 받았으며 Git에는 원본과 변환본을 제외하고 [출처·검증 기록](data/epf/README.md)만 넣습니다. 다른 환경에서는 `pandas`, `numpy`, `pyarrow`를 설치한 뒤 `python tools/fetch_epf_data.py`로 고정 리비전의 파일을 다시 받을 수 있습니다.
+
+이 설정의 test 기간은 원 논문의 마지막 104주이고, 그 직전 42주를 이 프로젝트의 validation으로 정했습니다. 현재 실행 엔진에는 경매 전 가격 공표 시각을 재현하는 기능이 없으므로 **이 JSON으로 얻은 백테스트 점수를 EPF 시장 예측 성능으로 해석하면 안 됩니다.** 데이터 구조 검증과 모델 입력 준비에 사용할 수 있습니다.
+
 ## 기존 키트의 연결 흐름 확인
 
 Python 환경에 `pandas`, `numpy`가 준비되어 있다면 `python -m tests.test_kit`으로 기존 배선 테스트를 실행할 수 있습니다. 이는 실제 AutoGluon 또는 Chronos 성능 검증이 아닙니다.

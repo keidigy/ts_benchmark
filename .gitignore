@@ -20,3 +20,5 @@ transfer/
 *.safetensors
 *.pt
 *.pth
+data/epf/source/
+data/epf/*.parquet
