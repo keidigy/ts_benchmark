@@ -18,6 +18,10 @@ def quality_gate(pred: pd.DataFrame, sl: Slice, ds: DatasetSpec) -> tuple[pd.Dat
 
     expected_times = set(pd.date_range(sl.origin + ds.offset, periods=ds.horizon, freq=ds.freq))
     items = set(sl.context[ITEM])
+    expected_pairs = {(item, target) for item in items for target in ds.targets}
+    got_pairs = set(zip(pred[ITEM], pred["target_name"]))
+    if got_pairs != expected_pairs:
+        errors.append(f"예측 대상 누락/초과: 누락 {sorted(expected_pairs - got_pairs)[:3]}, 초과 {sorted(got_pairs - expected_pairs)[:3]}")
     for (item, target), g in pred.groupby([ITEM, "target_name"]):
         if set(g["target_time"]) != expected_times or len(g) != ds.horizon:
             errors.append(f"{item}/{target}: 예측 시각이 예측 구간과 다름")

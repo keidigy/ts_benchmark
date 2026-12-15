@@ -10,6 +10,7 @@ from pathlib import Path
 import pandas as pd
 
 from engine.data import actuals_after, load_and_prepare, slice_at
+from engine.evaluate import quality_gate
 from engine.preprocess import preprocess_dataset
 from engine.specs import DatasetSpec, SpecError
 from engine.run_job import run
@@ -142,6 +143,17 @@ class PreprocessTest(unittest.TestCase):
         manifest = json.loads((output / "manifest.json").read_text("utf-8"))
         self.assertIn(manifest["models"]["ag_seasonal_naive"]["status"], {"completed", "completed_with_failures"})
         self.assertTrue((output / "forecasts.csv").exists())
+
+    def test_missing_target_forecast_is_rejected(self):
+        ds = DatasetSpec(self.spec)
+        path, _ = preprocess_dataset(ds, self.base)
+        sl = slice_at(load_and_prepare(ds, self.base, path), ds, pd.Timestamp("2025-01-01 04:00"))
+        times = pd.date_range("2025-01-01 04:15", periods=2, freq="15min")
+        pred = pd.DataFrame({"item_id": ["A"] * 2, "target_name": ["load"] * 2,
+                             "target_time": times, "mean": [11.0] * 2, "p10": [10.0] * 2,
+                             "p50": [11.0] * 2, "p90": [12.0] * 2})
+        _, errors = quality_gate(pred, sl, ds)
+        self.assertTrue(any("예측 대상 누락" in e for e in errors))
 
 
 if __name__ == "__main__":

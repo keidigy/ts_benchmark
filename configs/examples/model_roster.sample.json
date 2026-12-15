@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "purpose": "EPF 전기가격 벤치마크 모델 후보. 실행 job의 models는 enabled 배열을 합쳐 작성",
+  "dataset": "configs/datasets/epf_de.json",
+  "baseline_models": [
+    {"model_id": "ag_seasonal_naive", "kind": "baseline", "backend": "autogluon_timeseries", "enabled": true}
+  ],
+  "ml_models": [
+    {"model_id": "ag_direct_tabular", "model": "DirectTabular", "backend": "autogluon_timeseries", "requires_training": true, "enabled": true},
+    {"model_id": "ag_recursive_tabular", "model": "RecursiveTabular", "backend": "autogluon_timeseries", "requires_training": true, "enabled": true},
+    {"model_id": "ag_deepar", "model": "DeepAR", "backend": "autogluon_timeseries", "requires_training": true, "enabled": false},
+    {"model_id": "ag_tft", "model": "TemporalFusionTransformer", "backend": "autogluon_timeseries", "requires_training": true, "enabled": false}
+  ],
+  "fm_models": [
+    {"model_id": "hf_chronos3_mini", "repo_id": "amazon/chronos-3-mini", "backend": "huggingface", "zero_shot": true, "enabled": true},
+    {"model_id": "hf_chronos2", "repo_id": "amazon/chronos-2", "backend": "huggingface", "zero_shot": true, "enabled": false}
+  ],
+  "execution_note": "enabled는 실험 후보 표시이며 패키지와 HF 가중치 반입 완료를 뜻하지 않음. FM은 AutoGluon 모델로 로드하거나 학습하지 않음"
+}

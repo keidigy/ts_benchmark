@@ -19,6 +19,7 @@ from .base import ITEM, TS, ForecastAdapter, rename_quantile_columns
 
 class Chronos2Adapter(ForecastAdapter):
     pipeline: Any = None
+    pipeline_class_name = "Chronos2Pipeline"
 
     def load(self, trained_dir: Path | None = None) -> None:
         if os.environ.get("HF_HUB_OFFLINE") != "1":
@@ -33,13 +34,14 @@ class Chronos2Adapter(ForecastAdapter):
                 torch.manual_seed(int(seed))
             except ImportError:
                 pass
-        from chronos import Chronos2Pipeline
+        import chronos
 
         device = self.spec.get("runtime", {}).get("device", "cpu")
-        self.pipeline = Chronos2Pipeline.from_pretrained(str(local_dir), device_map=device)
+        pipeline_class = getattr(chronos, self.pipeline_class_name)
+        self.pipeline = pipeline_class.from_pretrained(str(local_dir), device_map=device)
 
     def fit(self, train_df, static, out_dir: Path) -> dict[str, Any]:
-        return {"zero_shot": True}
+        raise RuntimeError("Hugging Face 파운데이션 모델은 제로샷 추론만 지원")
 
     def predict(self, sl: Slice, static) -> pd.DataFrame:
         p = self.spec.get("predict") or {}

@@ -10,7 +10,7 @@
   "description": "AutoGluon-Tabular(LightGBM 등) 기반 직접 다단계 예측. 사내 데이터로 학습",
   "capabilities": {
     "known_future_covariates": true,
-    "past_covariates": true,
+    "past_covariates": false,
     "static_features": true,
     "multivariate_targets": false,
     "probabilistic": true,
@@ -21,14 +21,21 @@
     "device": "cpu",
     "random_seed": 123,
     "time_limit_sec": 1800,
-    "python_packages": { "autogluon.timeseries": "==1.6.1" }
+    "python_packages": {
+      "autogluon.timeseries": "==1.6.1"
+    }
   },
   "train": {
-    "hyperparameters": { "DirectTabular": {} },
+    "hyperparameters": {
+      "DirectTabular": {}
+    },
     "enable_ensemble": false,
     "eval_metric": "WQL",
-    "refit_full": true
+    "refit_full": true,
+    "max_val_windows": 8
   },
-  "predict": { "model_name": null },
+  "predict": {
+    "model_name": null
+  },
   "artifact": null
 }

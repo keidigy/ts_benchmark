@@ -8,7 +8,13 @@ from typing import Any
 
 from .specs import SpecError, file_sha256, load_json, validate_model_spec
 
-ALLOWED_ADAPTER_PREFIX = "engine.adapters."   # JSON으로 임의 코드를 불러오지 못하게 제한
+ALLOWED_ADAPTERS = {
+    "autogluon_timeseries": {"engine.adapters.autogluon_ts:AutoGluonTSAdapter"},
+    "huggingface": {
+        "engine.adapters.hf_chronos2:Chronos2Adapter",
+        "engine.adapters.hf_chronos3:Chronos3Adapter",
+    },
+}
 
 
 def load_registry(model_dir: str | Path) -> dict[str, dict[str, Any]]:
@@ -31,9 +37,9 @@ def get_model(reg: dict[str, dict[str, Any]], model_id: str, allowed_status: lis
 
 
 def adapter_class(spec: dict[str, Any]):
+    if spec["adapter"] not in ALLOWED_ADAPTERS.get(spec["backend"], set()):
+        raise SpecError(spec["model_id"], [f"허용되지 않은 어댑터: {spec['adapter']}"])
     module, cls = spec["adapter"].split(":")
-    if not module.startswith(ALLOWED_ADAPTER_PREFIX):
-        raise SpecError(spec["model_id"], [f"허용되지 않은 어댑터 경로: {module}"])
     return getattr(importlib.import_module(module), cls)
 
 
@@ -64,7 +70,7 @@ def check_packages(spec: dict[str, Any]) -> tuple[dict[str, str], list[str]]:
             raise SpecError(spec["model_id"], [f"패키지 미설치: {name}"])
         installed[name] = ver
         if not pin.startswith("==") or "<" in pin:
-            warnings.append(f"{name} 버전 고정값이 비어 있음 ({pin}) → 검증 후 '==x.y.z'로 기입")
-        elif ver != pin[2:]:
+            raise SpecError(spec["model_id"], [f"{name} 버전 고정값이 비어 있음 ({pin})"])
+        if ver != pin[2:]:
             raise SpecError(spec["model_id"], [f"{name} 설치 {ver} ≠ 고정 {pin[2:]}"])
     return installed, warnings

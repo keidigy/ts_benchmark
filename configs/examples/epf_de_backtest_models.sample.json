@@ -1,0 +1,12 @@
+{
+  "spec_version": "1.0",
+  "job_id": "epf_de_model_comparison",
+  "mode": "backtest",
+  "dataset": "configs/datasets/epf_de.json",
+  "model_registry_dir": "configs/models",
+  "models": ["ag_seasonal_naive", "ag_direct_tabular", "ag_recursive_tabular", "hf_chronos3_mini"],
+  "baseline_model": "ag_seasonal_naive",
+  "allowed_status": ["approved", "candidate"],
+  "output_dir": "runs",
+  "output_format": "parquet"
+}

@@ -117,6 +117,10 @@ class Chronos2Pipeline:
         return pd.DataFrame(rows)
 
 
+class Chronos3Pipeline(Chronos2Pipeline):
+    pass
+
+
 def install() -> None:
     ag = types.ModuleType("autogluon")
     ag_ts = types.ModuleType("autogluon.timeseries")
@@ -124,4 +128,5 @@ def install() -> None:
     ag.timeseries = ag_ts
     ch = types.ModuleType("chronos")
     ch.Chronos2Pipeline = Chronos2Pipeline
+    ch.Chronos3Pipeline = Chronos3Pipeline
     sys.modules.update({"autogluon": ag, "autogluon.timeseries": ag_ts, "chronos": ch})

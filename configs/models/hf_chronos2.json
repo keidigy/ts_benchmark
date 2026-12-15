@@ -20,7 +20,9 @@
   "runtime": {
     "device": "cpu",
     "random_seed": 123,
-    "python_packages": { "chronos-forecasting": "==<검증한 버전>", "torch": "==<검증한 버전>" }
+    "python_packages": {
+      "chronos-forecasting": "==3.0.0"
+    }
   },
   "train": null,
   "predict": {
@@ -35,8 +37,14 @@
     "license": "apache-2.0",
     "local_dir": "model_store/hf/amazon__chronos-2/29ec3766d36d6f73f0696f85560a422f50e8498c",
     "files": [
-      { "path": "config.json", "sha256": "<fetch_hf_model.py 실행 결과로 채움>" },
-      { "path": "model.safetensors", "sha256": "<fetch_hf_model.py 실행 결과로 채움>" }
+      {
+        "path": "config.json",
+        "sha256": "<fetch_hf_model.py 실행 결과로 채움>"
+      },
+      {
+        "path": "model.safetensors",
+        "sha256": "<fetch_hf_model.py 실행 결과로 채움>"
+      }
     ]
   }
 }

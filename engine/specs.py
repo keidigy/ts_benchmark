@@ -245,6 +245,12 @@ class DatasetSpec:
 
 MODEL_REQUIRED = ("model_id", "version", "status", "backend", "adapter", "requires_training", "capabilities")
 MODEL_STATUS = {"candidate", "approved", "retired"}
+AG_TRAIN_MODELS = {
+    "Naive", "SeasonalNaive", "Average", "SeasonalAverage", "Zero", "ETS", "AutoARIMA",
+    "AutoETS", "AutoCES", "Theta", "NPTS", "ADIDA", "Croston", "IMAPA", "DeepAR",
+    "DLinear", "PatchTST", "SimpleFeedForward", "TemporalFusionTransformer", "TiDE",
+    "WaveNet", "DirectTabular", "PerStepTabular", "RecursiveTabular",
+}
 
 
 def validate_model_spec(spec: dict[str, Any]) -> dict[str, Any]:
@@ -255,6 +261,16 @@ def validate_model_spec(spec: dict[str, Any]) -> dict[str, Any]:
         p.append(f"status는 {sorted(MODEL_STATUS)} 중 하나")
     if ":" not in str(spec.get("adapter", "")):
         p.append("adapter는 'module:Class' 형식")
+    backend = spec.get("backend")
+    if backend == "autogluon_timeseries":
+        hp = (spec.get("train") or {}).get("hyperparameters") or {}
+        if not spec.get("requires_training") or not hp or set(hp) - AG_TRAIN_MODELS:
+            p.append("AutoGluon은 학습형 모델의 허용된 hyperparameters만 사용 (FM 제외)")
+        max_windows = (spec.get("train") or {}).get("max_val_windows")
+        if max_windows is not None and (not isinstance(max_windows, int) or max_windows < 1):
+            p.append("train.max_val_windows는 1 이상의 정수")
+    if backend == "huggingface" and (spec.get("requires_training") or spec.get("train")):
+        p.append("Hugging Face FM은 제로샷만 지원: requires_training=false, train=null")
     art = spec.get("artifact")
     if spec.get("backend") == "huggingface":
         if not art:

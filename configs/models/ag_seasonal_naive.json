@@ -21,14 +21,21 @@
     "device": "cpu",
     "random_seed": 123,
     "time_limit_sec": 600,
-    "python_packages": { "autogluon.timeseries": "==1.6.1" }
+    "python_packages": {
+      "autogluon.timeseries": "==1.6.1"
+    }
   },
   "train": {
-    "hyperparameters": { "SeasonalNaive": {} },
+    "hyperparameters": {
+      "SeasonalNaive": {}
+    },
     "enable_ensemble": false,
     "eval_metric": "WQL",
-    "refit_full": false
+    "refit_full": false,
+    "max_val_windows": 8
   },
-  "predict": { "model_name": null },
+  "predict": {
+    "model_name": null
+  },
   "artifact": null
 }

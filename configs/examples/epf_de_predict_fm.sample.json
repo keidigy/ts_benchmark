@@ -1,0 +1,12 @@
+{
+  "spec_version": "1.0",
+  "job_id": "epf_de_predict_fm",
+  "mode": "predict",
+  "dataset": "configs/datasets/epf_de.json",
+  "model_registry_dir": "configs/models",
+  "models": ["hf_chronos3_mini"],
+  "fallback_models": ["hf_chronos2"],
+  "allowed_status": ["candidate"],
+  "output_dir": "runs",
+  "output_format": "parquet"
+}

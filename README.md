@@ -5,8 +5,8 @@
 ## 현재 상태
 
 - `engine/`, `configs/`, `tools/`, `tests/`는 제공된 키트의 코드입니다. 기존 백테스트 예시는 Chronos-2를 사용하며, 실제 패키지 없이 가짜 모델로 배선만 검증한 상태입니다.
-- 앞으로 사용하는 파운데이션 모델은 **Chronos-3**입니다. `configs/examples/hf_chronos3_mini.template.json`은 모델 반입 뒤 완성할 설정 예시이며, 아직 활성 모델 레지스트리에 등록하지 않았습니다. `engine/adapters/hf_chronos2.py`와 기존 설정은 이전 키트의 참고 자료입니다.
-- `engine/preprocess/`, `dashboard/`, `processed/`, `model_store/`, `runs/`는 계획에 맞춰 만든 폴더입니다. 전처리는 구현됐고, Chronos-3 어댑터와 대시보드는 아직 구현되지 않았습니다.
+- 앞으로 사용하는 파운데이션 모델은 **Chronos-3**입니다. `configs/models/hf_chronos3_mini.json`에 후보로 등록했습니다. 고정 커밋의 가중치 반입과 파일 해시 기록 후 실행할 수 있습니다.
+- `engine/preprocess/`, `dashboard/`, `processed/`, `model_store/`, `runs/`는 계획에 맞춰 만든 폴더입니다. 전처리와 Chronos-3 제로샷 어댑터는 구현됐고 대시보드는 아직 구현되지 않았습니다.
 
 ## 폴더
 
@@ -158,3 +158,7 @@ Python 패키지는 운영 서버와 같은 OS·CPU·Python 버전으로 wheel�
 ## 전처리
 
 데이터셋 JSON에 `preprocess` 블록을 넣으면 작업 실행 전 정제 Parquet과 품질 기록을 생성합니다. EPF 5개 JSON에는 원본 시간 주기를 확인하는 설정을 추가했습니다. 독립 실행은 `python -m tools.preprocess_dataset --dataset configs/datasets/epf_de.json`입니다. 설정·지원 범위·누수 방지 규칙은 [전처리 계약](engine/preprocess/README.md)을 참고하세요.
+
+## 모델 학습·제로샷 추론
+
+[모델 목록](docs/MODEL_ROSTER.md)에 AutoGluon 학습형 모델과 Hugging Face 제로샷 FM의 선택 목록, JSON 샘플, 설치·가중치 반입 절차를 정리했습니다. FM은 AutoGluon을 거치지 않고 로컬 HF 가중치를 검증해 호출합니다.

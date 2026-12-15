@@ -18,7 +18,8 @@ from tests import fakes  # noqa: E402
 fakes.install()
 
 from engine.run_job import run  # noqa: E402
-from engine.specs import DatasetSpec, SpecError, file_sha256  # noqa: E402
+from engine.adapters.autogluon_ts import AutoGluonTSAdapter  # noqa: E402
+from engine.specs import DatasetSpec, SpecError, file_sha256, validate_model_spec  # noqa: E402
 from tools.make_sample_data import make  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -158,6 +159,47 @@ def test_hourly_minimal(ws: Path):
     print("✓ 시간 단위·공변량 없는 데이터도 설정만 바꿔 실행")
 
 
+def test_ml_and_zero_shot_fm(ws: Path):
+    model = json.loads((ws / "configs/models/ag_recursive_tabular.json").read_text("utf-8"))
+    epf = DatasetSpec(json.loads((ROOT / "configs/datasets/epf_de.json").read_text("utf-8")))
+    n_windows, _, window_info = AutoGluonTSAdapter(model, epf, ws)._validation_windows()
+    assert n_windows == 8 and "note" in window_info, window_info
+    train_job = {"spec_version": "1.0", "job_id": "recursive_train", "mode": "train",
+                 "dataset": "configs/datasets/sample_daily_demand.json", "model_registry_dir": "configs/models",
+                 "models": ["ag_recursive_tabular"], "allowed_status": ["candidate"]}
+    (ws / "configs/jobs/recursive_train.json").write_text(json.dumps(train_job), "utf-8")
+    trained = json.loads((run("configs/jobs/recursive_train.json", str(ws)) / "manifest.json").read_text("utf-8"))
+    assert trained["models"]["ag_recursive_tabular"]["status"] == "trained", trained
+    assert "past_only" in " ".join(trained["models"]["ag_recursive_tabular"]["unused_inputs"])
+
+    bad = json.loads(json.dumps(model))
+    bad["train"]["hyperparameters"] = {"Chronos2": {}}
+    try:
+        validate_model_spec(bad)
+        raise AssertionError("FM을 AutoGluon 학습형 모델에 넣을 수 있음")
+    except SpecError:
+        pass
+
+    spec_p = ws / "configs/models/hf_chronos3_mini.json"
+    spec = json.loads(spec_p.read_text("utf-8"))
+    folder = ws / spec["artifact"]["local_dir"]
+    folder.mkdir(parents=True)
+    for record in spec["artifact"]["files"]:
+        f = folder / record["path"]
+        f.write_bytes(b"fake-chronos3-" + f.name.encode())
+        record["sha256"] = file_sha256(f)
+    spec_p.write_text(json.dumps(spec), "utf-8")
+    job = {"spec_version": "1.0", "job_id": "chronos3_predict", "mode": "predict",
+           "dataset": "configs/datasets/sample_daily_demand.json", "model_registry_dir": "configs/models",
+           "models": ["hf_chronos3_mini"], "allowed_status": ["candidate"]}
+    (ws / "configs/jobs/chronos3_predict.json").write_text(json.dumps(job), "utf-8")
+    result = run("configs/jobs/chronos3_predict.json", str(ws))
+    manifest = json.loads((result / "manifest.json").read_text("utf-8"))
+    assert manifest["status"] == "published" and manifest["published_model"] == "hf_chronos3_mini", manifest
+    assert len(pd.read_csv(result / "forecasts.csv")) > 0
+    print("✓ RecursiveTabular 학습 및 HF Chronos-3 제로샷 추론 계약")
+
+
 if __name__ == "__main__":
     test_spec_validation()
     ws = setup_workspace()
@@ -166,6 +208,7 @@ if __name__ == "__main__":
         test_artifact_tamper(ws)
         test_train_then_predict(ws)
         test_hourly_minimal(ws)
+        test_ml_and_zero_shot_fm(ws)
     finally:
         shutil.rmtree(ws, ignore_errors=True)
     print("모든 확인 통과")

@@ -45,6 +45,9 @@ class AutoGluonTSAdapter(ForecastAdapter):
             return 1, h, {"validation": "미지정: 학습 구간 마지막 horizon을 검증에 사용"}
         steps = self.ds.steps_between(*val)
         n = max(1, (steps - h) // h + 1)
+        cap = self.spec.get("train", {}).get("max_val_windows")
+        if cap is not None:
+            n = min(n, int(cap))
         unused = steps - n * h
         info = {"validation_steps": steps, "num_val_windows": n, "val_step_size": h}
         if unused:
