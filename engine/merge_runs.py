@@ -40,11 +40,19 @@ def merge(run_dirs: list[str | Path], dataset_path: str | Path, out_dir: str | P
         if manifests and (manifest.get("data_sha256") != manifests[0].get("data_sha256")
                           or manifest.get("origins") != manifests[0].get("origins")):
             raise ValueError(f"{path}: 데이터 해시 또는 예측 시점 목록이 다름")
-        overlap = set(models) & set(manifest.get("models", {}))
+        frame = _forecasts(path)
+        predicted = set(frame["model_id"])
+        unknown = predicted - set(manifest.get("models", {}))
+        if unknown:
+            raise ValueError(f"{path}: 실행 기록에 없는 예측 모델 {sorted(unknown)}")
+        completed = {model: record for model, record in manifest.get("models", {}).items()
+                     if model in predicted and record.get("status") in {"completed", "completed_with_failures"}}
+        if predicted != set(completed):
+            raise ValueError(f"{path}: 완료되지 않은 모델의 예측 포함 {sorted(predicted - set(completed))}")
+        overlap = set(models) & set(completed)
         if overlap:
             raise ValueError(f"{path}: 모델 ID 중복 {sorted(overlap)}")
-        models.update(manifest.get("models", {}))
-        frame = _forecasts(path)
+        models.update(completed)
         frame.insert(0, "source_run_id", frame["run_id"])
         frames.append(frame)
         manifests.append(manifest)

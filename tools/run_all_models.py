@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import platform
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -37,7 +38,8 @@ def family(model_id: str) -> str:
 def environment() -> dict[str, str]:
     env = os.environ.copy()
     env.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1",
-               MPLCONFIGDIR="/private/tmp/ts_benchmark_mpl")
+               MPLCONFIGDIR="/private/tmp/ts_benchmark_mpl",
+               TORCHINDUCTOR_CACHE_DIR=str(ROOT / "runs/torchinductor" / platform.release()))
     return env
 
 
