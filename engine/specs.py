@@ -195,6 +195,9 @@ class DatasetSpec:
         p += self._validate_splits()
         if p:
             raise SpecError(f"dataset {r['dataset_id']}", p)
+        if "preprocess" in r:
+            from .preprocess import validate_preprocess
+            validate_preprocess(self)
 
     def _validate_splits(self) -> list[str]:
         p: list[str] = []

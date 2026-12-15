@@ -27,7 +27,7 @@ flowchart LR
 |---|---|---|---|
 | 0 | 기존 키트 기준선 고정 | `tests/`, `docs/` | 가짜 모델 테스트 결과와 알려진 한계를 기록. 실제 모델 성능으로 표현하지 않음 |
 | 1 | 설정 계약과 실행 ID 정리 | `engine/specs.py`, `configs/` | JSON Schema 또는 동등한 엄격 검증, 5분 예시, 경로 안전성, 설정·데이터 해시 검증 |
-| 2 | 독립 전처리 | `engine/preprocess/`, `engine/data.py` | 동일 입력의 캐시 재사용, 시점별 누수 방지, 품질 기록, 5분→15분 집계 테스트 |
+| 2 (구현) | 독립 전처리 | `engine/preprocess/`, `engine/data.py` | 동일 입력의 캐시 재사용, 시점별 누수 방지, 품질 기록, 5분→15분 집계 테스트 |
 | 3 | 범용 모델 연결 | `engine/adapters/`, `engine/registry.py` | Chronos-3 실제 추론, AutoGluon 및 기준 모델 동일 시점 비교, 추가 모델 등록 계약 |
 | 4 | 평가·게시 | `engine/evaluate.py`, `engine/run_job.py` | 공통 표본의 지표, 모델 실패 격리, 원자적 결과 저장과 멱등 게시 |
 | 5 | 대시보드 | `dashboard/` | 최신 예측·백테스트 비교·데이터 품질·실행 상태 조회, 지연 및 실패 표시 |
@@ -128,3 +128,7 @@ flowchart LR
 ## 10. 현재 스캐폴드의 범위
 
 이번 단계에서 실제 생성한 것은 프로젝트 폴더, 기존 키트 복사본, 새 모듈 위치, Chronos-3 mini **비활성 템플릿**, 원본 설계 문서 보관본, 이 구현 계획이다. 전처리·Chronos-3 호출·대시보드 코드와 실제 모델 성능 검증은 완료된 것으로 표시하지 않는다.
+
+## 구현 업데이트 (2026-12-15)
+
+`engine/preprocess/pipeline.py`에 CSV/Parquet 정제, 시각 스냅, 중복 처리, 5분 등 고정 주기 집계, 결측 격자, train MAD 이상치 표시, 원본·설정 기반 캐시, 품질 manifest를 구현했습니다. `run_job.py`가 자동으로 호출합니다. target 보정과 이상치 가리기는 모델 입력에만 적용하며 실측 평가는 보존합니다. EPF 5개 JSON은 전처리 단계를 사용합니다. 세부 지원 범위는 [전처리 계약](../engine/preprocess/README.md)에 기록했습니다. 기존 `preprocess` 미설정 JSON의 전체 기간 보간은 추후 이전 로더 이관 시 제거할 과제입니다.

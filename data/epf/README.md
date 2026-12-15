@@ -20,3 +20,5 @@ python tools/fetch_epf_data.py
 - `train`과 `test`는 원 논문의 마지막 104주 평가 구간을 유지했습니다. `validation` 직전 42주는 이 프로젝트의 고정 분할이며 원 논문의 일별 재학습 실험과는 다릅니다.
 
 가격은 BE, DE, FR, PJM에서 음수가 존재합니다. 모든 JSON의 `non_negative`는 `false`입니다. 실제 파일에는 결측값, 중복 시각, 시간 격자 이탈이 없었습니다.
+
+벤치마크 JSON의 `preprocess`는 이미 시간 단위로 정규화된 데이터에 대해 시각 격자·중복·결측을 확인하고 정제본 및 품질 기록을 생성합니다. `python -m tools.preprocess_dataset --dataset configs/datasets/epf_de.json`으로 확인할 수 있습니다.

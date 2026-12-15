@@ -30,6 +30,7 @@ import pandas as pd
 from .adapters.base import ITEM, qcol
 from .data import actuals_after, latest_origin, load_and_prepare, slice_at, test_origins, train_slice
 from .evaluate import quality_gate, relative_to_baseline, score
+from .preprocess import preprocess_dataset
 from .registry import adapter_class, check_packages, get_model, load_registry, verify_artifact
 from .specs import DatasetSpec, canonical_hash, check_model_vs_dataset, file_sha256, load_json, validate_job_spec
 
@@ -86,8 +87,9 @@ def run(job_path: str, base_dir: str = ".", force: bool = False) -> Path:
     reg = load_registry(base / job["model_registry_dir"])
     allowed = job.get("allowed_status", ["approved"])
     fmt = job.get("output_format", "csv")
-    prepared = load_and_prepare(ds, base)
-    data_hash = file_sha256(base / ds.raw["source"]["path"])
+    processed_path, prep_manifest = preprocess_dataset(ds, base) if "preprocess" in ds.raw else (None, None)
+    prepared = load_and_prepare(ds, base, processed_path)
+    data_hash = prep_manifest["processed_sha256"] if prep_manifest else file_sha256(base / ds.raw["source"]["path"])
     run_id = f"{_now()}-{canonical_hash([ds.raw, data_hash, job])[:8]}"
 
     manifest: dict[str, Any] = {
@@ -95,6 +97,8 @@ def run(job_path: str, base_dir: str = ".", force: bool = False) -> Path:
         "dataset_id": ds.dataset_id, "dataset_spec_hash": canonical_hash(ds.raw), "data_sha256": data_hash,
         "dataset_warnings": ds.warnings, "data_report": prepared.report, "packages": _versions(), "models": {},
     }
+    if prep_manifest:
+        manifest["preprocess"] = {**prep_manifest, "processed_path": str(processed_path.relative_to(base))}
     mode = job["mode"]
 
     if mode == "predict":

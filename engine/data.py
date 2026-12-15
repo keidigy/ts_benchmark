@@ -18,6 +18,8 @@ class Prepared:
     id_map: pd.DataFrame                 # item_id ↔ 원본 시계열 ID 컬럼
     last_observed: pd.Series             # item_id별 마지막 실측 시각
     report: dict = field(default_factory=dict)
+    target_fill_limit: int = 0
+    mask_outliers: bool = False
 
 
 @dataclass
@@ -28,13 +30,15 @@ class Slice:
     skipped: dict[str, str]
 
 
-def load_and_prepare(ds: DatasetSpec, base_dir: str | Path) -> Prepared:
-    sc, q = ds.schema, ds.quality
-    path = Path(base_dir) / ds.raw["source"]["path"]
-    expected_sha256 = ds.raw["source"].get("sha256")
+def load_and_prepare(ds: DatasetSpec, base_dir: str | Path, processed_path: Path | None = None) -> Prepared:
+    sc, q = ds.schema, ds.quality.copy()
+    if processed_path is not None:
+        q.update(missing_timestamp_policy="error", missing_target_policy="keep", missing_covariate_policy="keep")
+    path = processed_path or Path(base_dir) / ds.raw["source"]["path"]
+    expected_sha256 = None if processed_path is not None else ds.raw["source"].get("sha256")
     if expected_sha256 and file_sha256(path) != expected_sha256:
         raise SpecError(ds.dataset_id, [f"원본 데이터 SHA-256 불일치: {path}"])
-    if ds.raw["source"]["format"] == "csv":
+    if processed_path is None and ds.raw["source"]["format"] == "csv":
         raw = pd.read_csv(path, encoding=ds.raw["source"].get("encoding", "utf-8"))
     else:
         raw = pd.read_parquet(path)
@@ -44,7 +48,8 @@ def load_and_prepare(ds: DatasetSpec, base_dir: str | Path) -> Prepared:
     missing = [c for c in needed if c not in raw.columns]
     if missing:
         raise SpecError(ds.dataset_id, [f"데이터에 없는 컬럼: {missing}"])
-    df = raw[needed].copy()
+    flags = [f"__prep_outlier__{t}" for t in ds.targets if f"__prep_outlier__{t}" in raw]
+    df = raw[[*needed, *flags]].copy()
     report: dict = {"rows_read": len(df)}
 
     ts = pd.to_datetime(df[tcol], format=sc.get("timestamp_format"))
@@ -72,7 +77,7 @@ def load_and_prepare(ds: DatasetSpec, base_dir: str | Path) -> Prepared:
             if c.get("dtype") == "category":
                 static[c["column"]] = static[c["column"]].astype("category")
 
-    cols = [*ds.targets, *ds.known_future, *ds.past_only]
+    cols = [*ds.targets, *ds.known_future, *ds.past_only, *flags]
     parts, inserted = [], 0
     for item, g in df.sort_values(TS).groupby(ITEM, sort=True):
         grid = pd.date_range(g[TS].min(), g[TS].max(), freq=ds.freq)
@@ -124,10 +129,29 @@ def load_and_prepare(ds: DatasetSpec, base_dir: str | Path) -> Prepared:
         if nan.any():
             if q["missing_covariate_policy"] == "error":
                 raise SpecError(ds.dataset_id, [f"공변량 '{c}' 과거 구간 결측 {int(nan.sum())}건"])
+            if q["missing_covariate_policy"] == "keep":
+                continue
             frame.loc[is_hist, c] = frame.loc[is_hist].groupby(ITEM)[c].ffill()
 
     report["series"] = int(frame[ITEM].nunique())
-    return Prepared(frame.reset_index(drop=True), static, id_map, last_observed, report)
+    gap = ds.raw.get("preprocess", {}).get("gaps", {}).get("target", {}) if processed_path is not None else {}
+    fill_limit = gap.get("max_gap_steps", 0) if gap.get("method") == "ffill" else 0
+    mask = ds.raw.get("preprocess", {}).get("outliers", {}).get("action") == "mask_model" if processed_path is not None else False
+    return Prepared(frame.reset_index(drop=True), static, id_map, last_observed, report, fill_limit, mask)
+
+
+def _model_targets(f: pd.DataFrame, p: Prepared, ds: DatasetSpec) -> pd.DataFrame:
+    """모델 입력에만 인과적 보정 적용. 평가용 p.frame의 실측은 그대로 둔다."""
+    if not p.target_fill_limit and not p.mask_outliers:
+        return f
+    f = f.copy().sort_values([ITEM, TS])
+    for col in ds.targets:
+        flag = f"__prep_outlier__{col}"
+        if p.mask_outliers and flag in f:
+            f.loc[f[flag].fillna(False), col] = float("nan")
+        if p.target_fill_limit:
+            f[col] = f.groupby(ITEM)[col].ffill(limit=p.target_fill_limit)
+    return f
 
 
 def train_slice(p: Prepared, ds: DatasetSpec) -> pd.DataFrame:
@@ -139,7 +163,7 @@ def train_slice(p: Prepared, ds: DatasetSpec) -> pd.DataFrame:
     f = f[(f[TS] >= start) & (f[TS] <= end) & (f[TS] <= f[ITEM].map(p.last_observed))]
     counts = f.groupby(ITEM)[TS].count()
     keep = counts[counts >= ds.quality["min_history_steps"]].index
-    return f[f[ITEM].isin(keep)].reset_index(drop=True)
+    return _model_targets(f[f[ITEM].isin(keep)], p, ds)[[ITEM, TS, *ds.targets, *ds.known_future, *ds.past_only]].reset_index(drop=True)
 
 
 def test_origins(ds: DatasetSpec) -> list[pd.Timestamp]:
@@ -184,7 +208,7 @@ def slice_at(p: Prepared, ds: DatasetSpec, origin: pd.Timestamp,
         items &= ok
         future = fut[fut[ITEM].isin(items)][[ITEM, TS, *ds.known_future]].reset_index(drop=True)
 
-    ctx = ctx[ctx[ITEM].isin(items)][[ITEM, TS, *ds.targets, *ds.known_future, *ds.past_only]]
+    ctx = _model_targets(ctx[ctx[ITEM].isin(items)], p, ds)[[ITEM, TS, *ds.targets, *ds.known_future, *ds.past_only]]
     if max_context_steps:
         ctx = ctx.groupby(ITEM, group_keys=False).tail(int(max_context_steps))
     sl = Slice(origin, ctx.reset_index(drop=True), future, skipped)

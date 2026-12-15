@@ -6,13 +6,13 @@
 
 - `engine/`, `configs/`, `tools/`, `tests/`는 제공된 키트의 코드입니다. 기존 백테스트 예시는 Chronos-2를 사용하며, 실제 패키지 없이 가짜 모델로 배선만 검증한 상태입니다.
 - 앞으로 사용하는 파운데이션 모델은 **Chronos-3**입니다. `configs/examples/hf_chronos3_mini.template.json`은 모델 반입 뒤 완성할 설정 예시이며, 아직 활성 모델 레지스트리에 등록하지 않았습니다. `engine/adapters/hf_chronos2.py`와 기존 설정은 이전 키트의 참고 자료입니다.
-- `engine/preprocess/`, `dashboard/`, `processed/`, `model_store/`, `runs/`는 계획에 맞춰 만든 폴더입니다. 전처리, Chronos-3 어댑터, 대시보드는 아직 구현되지 않았습니다.
+- `engine/preprocess/`, `dashboard/`, `processed/`, `model_store/`, `runs/`는 계획에 맞춰 만든 폴더입니다. 전처리는 구현됐고, Chronos-3 어댑터와 대시보드는 아직 구현되지 않았습니다.
 
 ## 폴더
 
 ```text
 configs/{datasets,models,jobs,examples}/  데이터·모델·작업 계약과 예시
-engine/{adapters,preprocess}/         실행 엔진, 모델 연결 코드, 전처리 예정 위치
+engine/{adapters,preprocess}/         실행 엔진, 모델 연결 코드, 전처리 모듈
 dashboard/                           조회 화면 예정 위치
 data/                                원본 예시 데이터
 processed/                           정제 Parquet와 전처리 기록 (실행 산출물)
@@ -154,3 +154,7 @@ Python 패키지는 운영 서버와 같은 OS·CPU·Python 버전으로 wheel�
 - 일광절약시간이 있는 시간대의 시간 단위 데이터는 벽시계 시각에 중복·누락이 생기므로 `timezone`을 UTC로 두는 것을 권장합니다.
 - Chronos 패키지 3.0에는 Chronos-3가 추가됐습니다. 쓰려면 같은 방식으로 전용 어댑터와 모델 JSON을 추가해 비교하세요.
   텍스트로 예측을 조정하는 기능은 외부 LLM 호출이 필요해 이 구성에서는 제외합니다.
+
+## 전처리
+
+데이터셋 JSON에 `preprocess` 블록을 넣으면 작업 실행 전 정제 Parquet과 품질 기록을 생성합니다. EPF 5개 JSON에는 원본 시간 주기를 확인하는 설정을 추가했습니다. 독립 실행은 `python -m tools.preprocess_dataset --dataset configs/datasets/epf_de.json`입니다. 설정·지원 범위·누수 방지 규칙은 [전처리 계약](engine/preprocess/README.md)을 참고하세요.
