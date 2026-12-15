@@ -105,7 +105,6 @@ def load_and_prepare(ds: DatasetSpec, base_dir: str | Path, processed_path: Path
     filled = 0
     for t in ds.targets:
         hist_nan = is_hist & frame[t].isna()
-        filled += int(hist_nan.sum())
         if not hist_nan.any():
             continue
         policy = q["missing_target_policy"]
@@ -121,6 +120,7 @@ def load_and_prepare(ds: DatasetSpec, base_dir: str | Path, processed_path: Path
         else:  # zero
             vals = frame.loc[is_hist, t].fillna(0.0)
         frame.loc[is_hist, t] = vals
+        filled += int((hist_nan & frame[t].notna()).sum())
     report["target_values_filled"] = filled
 
     # 과거 구간의 공변량 결측만 보정한다. 미래 구간의 known_future 결측은 채우지 않고 예측 시 해당 시계열을 제외한다.

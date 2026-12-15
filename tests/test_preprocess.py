@@ -9,12 +9,13 @@ from pathlib import Path
 
 import pandas as pd
 
-from engine.data import actuals_after, load_and_prepare, slice_at
+from engine.data import actuals_after, load_and_prepare, slice_at, train_slice
 from engine.evaluate import quality_gate
 from engine.preprocess import preprocess_dataset
 from engine.specs import DatasetSpec, SpecError
 from engine.run_job import run
 from tests import fakes
+from tools.make_sample_data import make
 
 
 class PreprocessTest(unittest.TestCase):
@@ -154,6 +155,34 @@ class PreprocessTest(unittest.TestCase):
                              "p50": [11.0] * 2, "p90": [12.0] * 2})
         _, errors = quality_gate(pred, sl, ds)
         self.assertTrue(any("예측 대상 누락" in e for e in errors))
+
+    def test_sample_missing_targets_preserve_actuals_and_past_context(self):
+        root = Path(__file__).resolve().parents[1]
+        make(str(self.base / "data/sample_daily_demand.csv"))
+        ds = DatasetSpec(json.loads((root / "configs/datasets/sample_daily_demand.json").read_text("utf-8")))
+        path, manifest = preprocess_dataset(ds, self.base)
+        prepared = load_and_prepare(ds, self.base, path)
+        self.assertEqual(manifest["report"]["timestamps_inserted"], 9)
+        self.assertEqual(prepared.report["target_values_filled"], 0)
+        missing_date = pd.Timestamp("2023-03-05")
+        source_row = prepared.frame[(prepared.frame.item_id == "P1|A") & (prepared.frame.timestamp == missing_date)]
+        model_frame = train_slice(prepared, ds)
+        model_row = model_frame[(model_frame.item_id == "P1|A") & (model_frame.timestamp == missing_date)]
+        self.assertTrue(pd.isna(source_row.demand.iloc[0]))
+        self.assertFalse(pd.isna(model_row.demand.iloc[0]))
+        actuals = actuals_after(prepared, ds, pd.Timestamp("2025-07-07"))
+        self.assertFalse(((actuals.item_id == "P1|A") & (actuals.target_time == pd.Timestamp("2025-07-08"))).any())
+
+        origin = pd.Timestamp("2025-06-29")
+        before = slice_at(prepared, ds, origin).context
+        raw_path = self.base / "data/sample_daily_demand.csv"
+        raw = pd.read_csv(raw_path)
+        raw.loc[(raw.plant == "P1") & (raw.item == "A") & (raw.date == "2025-07-01"), "demand"] = 9999.0
+        raw.to_csv(raw_path, index=False)
+        changed_path, _ = preprocess_dataset(ds, self.base)
+        self.assertNotEqual(changed_path, path)
+        after = slice_at(load_and_prepare(ds, self.base, changed_path), ds, origin).context
+        pd.testing.assert_frame_equal(before, after)
 
 
 if __name__ == "__main__":

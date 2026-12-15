@@ -34,7 +34,7 @@
   "quality": {
     "duplicate_policy": "error",
     "missing_timestamp_policy": "insert_nan",
-    "missing_target_policy": "interpolate",
+    "missing_target_policy": "keep",
     "missing_covariate_policy": "ffill",
     "min_history_steps": 120
   },
@@ -51,5 +51,14 @@
   "backtest": {
     "origin_step": 7,
     "max_context_steps": 1024
+  },
+  "preprocess": {
+    "raw_frequency": "D",
+    "timestamp": {"label": "start", "snap_tolerance": "0s"},
+    "dedupe": "error",
+    "gaps": {
+      "target": {"method": "ffill", "max_gap_steps": 3},
+      "long_gap": "keep_nan"
+    }
   }
 }
