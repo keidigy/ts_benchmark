@@ -43,16 +43,17 @@ def environment() -> dict[str, str]:
     return env
 
 
-def check_models(registry: dict) -> None:
+def check_models(registry: dict, auto_fetch_missing: bool = False) -> None:
     for name, python in PYTHONS.items():
         if not python.is_file():
             raise FileNotFoundError(f"{name} 실행 환경 없음: {python}")
     code = ("import sys; from pathlib import Path; "
-            "from engine.registry import load_registry,check_packages,verify_artifact,adapter_class; "
+            "from engine.registry import load_registry,check_packages,ensure_artifact,adapter_class; "
             "s=load_registry('configs/models')[sys.argv[1]]; "
-            "check_packages(s); verify_artifact(s,Path('.')); adapter_class(s)")
+            "check_packages(s); ensure_artifact(s,Path('.'),sys.argv[2]=='1'); adapter_class(s)")
     for model_id in sorted(registry):
-        subprocess.run([str(PYTHONS[family(model_id)]), "-c", code, model_id],
+        subprocess.run([str(PYTHONS[family(model_id)]), "-c", code, model_id,
+                        "1" if auto_fetch_missing else "0"],
                        cwd=ROOT, env=environment(), check=True, stdout=subprocess.DEVNULL)
     print(f"모델 {len(registry)}개: 환경·패키지·어댑터·가중치 해시 점검 통과", flush=True)
 
@@ -97,11 +98,12 @@ def main() -> None:
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--run", action="store_true")
     ap.add_argument("--dataset", default="configs/datasets/epf_de.json")
+    ap.add_argument("--no-auto-fetch", action="store_true", help="누락 가중치 자동 다운로드 비활성화")
     args = ap.parse_args()
     registry = load_registry(ROOT / "configs/models")
     if len(registry) != 38:
         raise RuntimeError(f"등록 모델 수 {len(registry)} != 38")
-    check_models(registry)
+    check_models(registry, auto_fetch_missing=args.run and not args.no_auto_fetch)
     if args.check:
         return
     dataset = DatasetSpec(load_json(ROOT / args.dataset))
@@ -111,18 +113,20 @@ def main() -> None:
     directory = ROOT / "runs" / "full38" / f"{dataset.dataset_id}_{stamp}"
     directory.mkdir(parents=True)
     groups = {name: [mid for mid in registry if family(mid) == name] for name in PYTHONS}
+    job_flags = ["--no-auto-fetch"] if args.no_auto_fetch else []
     train = job_file(directory, args.dataset, "train", "ml", groups["ml"])
-    trained = execute(PYTHONS["ml"], ["-m", "engine.run_job", "--job", str(train)], directory / "ml_train.log")
+    trained = execute(PYTHONS["ml"], ["-m", "engine.run_job", "--job", str(train), *job_flags], directory / "ml_train.log")
     assert_status(trained, {"trained"})
     backtest = job_file(directory, args.dataset, "backtest", "ml", groups["ml"],
                         require_trained_models=True, baseline_model="ag_seasonal_naive")
     runs = [execute(PYTHONS["ml"], ["-m", "engine.run_job", "--job", str(backtest),
-                                    "--trained-models-file", str((trained / "trained_models.json").relative_to(ROOT))],
+                                    "--trained-models-file", str((trained / "trained_models.json").relative_to(ROOT)),
+                                    *job_flags],
                     directory / "ml_backtest.log")]
     assert_status(runs[-1], {"completed"})
     for group in ("fm", "tirex", "moirai"):
         job = job_file(directory, args.dataset, "backtest", group, groups[group])
-        run_dir = execute(PYTHONS[group], ["-m", "engine.run_job", "--job", str(job)],
+        run_dir = execute(PYTHONS[group], ["-m", "engine.run_job", "--job", str(job), *job_flags],
                           directory / f"{group}_backtest.log")
         assert_status(run_dir, {"completed"})
         runs.append(run_dir)

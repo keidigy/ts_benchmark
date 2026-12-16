@@ -32,7 +32,7 @@ from .data import actuals_after, latest_origin, load_and_prepare, test_origins
 from .evaluate import relative_to_baseline, score
 from .inference import infer_origin
 from .preprocess import preprocess_dataset
-from .registry import adapter_class, check_packages, get_model, load_registry, verify_artifact
+from .registry import adapter_class, check_packages, ensure_artifact, get_model, load_registry
 from .specs import DatasetSpec, canonical_hash, check_model_vs_dataset, file_sha256, load_json, validate_job_spec
 from .training import fit_model, load_trained
 
@@ -73,16 +73,17 @@ def _finalize(pred: pd.DataFrame, origin, model: dict[str, Any], ds: DatasetSpec
     return pred[lead]
 
 
-def _prepare_model(model: dict[str, Any], ds: DatasetSpec, base_dir: Path) -> tuple[Any, dict[str, Any]]:
+def _prepare_model(model: dict[str, Any], ds: DatasetSpec, base_dir: Path,
+                   auto_fetch_missing: bool, model_registry_dir: str) -> tuple[Any, dict[str, Any]]:
     info: dict[str, Any] = {"version": model["version"], "spec_hash": canonical_hash(model)}
     info["unused_inputs"] = check_model_vs_dataset(model, ds)
     info["packages"], info["warnings"] = check_packages(model)
-    info["artifact_verified"] = verify_artifact(model, base_dir)
+    info["artifact_verified"] = ensure_artifact(model, base_dir, auto_fetch_missing, model_registry_dir)
     return adapter_class(model)(model, ds, base_dir), info
 
 
 def run(job_path: str, base_dir: str = ".", force: bool = False,
-        trained_models_file: str | None = None) -> Path:
+        trained_models_file: str | None = None, auto_fetch_missing: bool = True) -> Path:
     base = Path(base_dir)
     job = validate_job_spec(load_json(base / job_path))
     if trained_models_file:
@@ -110,7 +111,8 @@ def run(job_path: str, base_dir: str = ".", force: bool = False,
     mode = job["mode"]
 
     if mode == "predict":
-        return _run_predict(job, ds, reg, allowed, prepared, base, run_id, manifest, fmt, force)
+        return _run_predict(job, ds, reg, allowed, prepared, base, run_id, manifest, fmt, force,
+                            auto_fetch_missing)
 
     run_dir = base / job.get("output_dir", "runs") / job["job_id"] / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -127,7 +129,7 @@ def run(job_path: str, base_dir: str = ".", force: bool = False,
             if mode == "train" and not model["requires_training"]:
                 status.update(status="skipped_zero_shot", reason="FM은 학습·미세조정 없이 test 구간에서 추론")
                 continue
-            adapter, info = _prepare_model(model, ds, base)
+            adapter, info = _prepare_model(model, ds, base, auto_fetch_missing, job["model_registry_dir"])
             status.update(info)
             trained_items = None
             if model["requires_training"]:
@@ -201,7 +203,8 @@ def run(job_path: str, base_dir: str = ".", force: bool = False,
     return run_dir
 
 
-def _run_predict(job, ds, reg, allowed, prepared, base, run_id, manifest, fmt, force) -> Path:
+def _run_predict(job, ds, reg, allowed, prepared, base, run_id, manifest, fmt, force,
+                 auto_fetch_missing) -> Path:
     origin = latest_origin(prepared, job.get("as_of"))
     chain = [*job["models"], *job.get("fallback_models", [])]
     trained = job.get("trained_models", {})
@@ -221,7 +224,7 @@ def _run_predict(job, ds, reg, allowed, prepared, base, run_id, manifest, fmt, f
         manifest["models"][model_id] = status
         try:
             model = get_model(reg, model_id, allowed)
-            adapter, info = _prepare_model(model, ds, base)
+            adapter, info = _prepare_model(model, ds, base, auto_fetch_missing, job["model_registry_dir"])
             status.update(info)
             if model["requires_training"]:
                 if model_id not in trained:
@@ -257,8 +260,9 @@ def main() -> None:
     ap.add_argument("--base-dir", default=".")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--trained-models-file", help="train 작업이 출력한 trained_models.json 경로")
+    ap.add_argument("--no-auto-fetch", action="store_true", help="누락된 Hugging Face 파일을 자동 다운로드하지 않음")
     a = ap.parse_args()
-    print(run(a.job, a.base_dir, a.force, a.trained_models_file))
+    print(run(a.job, a.base_dir, a.force, a.trained_models_file, not a.no_auto_fetch))
 
 
 if __name__ == "__main__":

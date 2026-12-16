@@ -34,7 +34,7 @@ docs/                                구현 계획과 원본 설계 문서
 
 Python 환경에 `pandas`, `numpy`가 준비되어 있다면 `python -m tests.test_kit`으로 배선 테스트를 실행할 수 있습니다. 이 테스트는 모의 모델을 사용합니다.
 
-실제 패키지와 가중치 없이 백테스트 작업을 실행하면 모델별 실패가 실행 기록에 남습니다. `python -m unittest tests.test_fm_variants tests.test_preprocess`로 모델 계약을 확인할 수 있습니다. ML과 FM은 패키지 버전 충돌 때문에 별도 환경에서 실행한 뒤 결과를 병합합니다.
+실제 패키지가 없거나, 인터넷이 없는 환경에서 가중치도 없으면 모델별 실패가 실행 기록에 남습니다. `python -m unittest tests.test_fm_variants tests.test_preprocess tests.test_model_autofetch`로 모델 계약을 확인할 수 있습니다. ML과 FM은 패키지 버전 충돌 때문에 별도 환경에서 실행한 뒤 결과를 병합합니다.
 
 ## 참고
 
@@ -64,6 +64,7 @@ engine/
   run_job.py    backtest / train / predict 실행
 tools/
   fetch_hf_model.py   [인터넷 가능한 승인 환경 전용] 커밋 고정 다운로드 + sha256 목록 생성
+  fetch_missing_models.py   실행 시 누락된 고정 리비전 파일만 자동 다운로드·검증
   make_sample_data.py 예시 데이터 생성
 tests/
   test_kit.py   가짜 모델 모듈로 배선 확인 (python -m tests.test_kit)
@@ -138,12 +139,14 @@ python -m engine.run_job --job configs/jobs/sample_daily_demand_predict.json    
 - 예시 predict 작업은 `allowed_status=["approved"]`입니다. `ag_direct_tabular`를 백테스트 후 `approved`로 바꾸고,
   `trained_models`에 train 작업 결과 경로를 넣어야 실행됩니다.
 
-## 5. Hugging Face 모델 반입 (Docker 없이)
+## 5. Hugging Face 모델 다운로드·반입 (Docker 없이)
+
+일반 실행에서는 모델 JSON에 기록된 고정 커밋의 파일이 없을 때만 자동으로 내려받습니다. 다운로드한 파일의 SHA-256을 확인하고 실제 추론은 오프라인으로 수행합니다. 기존 파일의 해시가 다르면 자동 교체하지 않습니다. 네트워크가 없는 환경에서는 `--no-auto-fetch`를 지정하고 아래 수동 반입 절차를 사용할 수 있습니다.
 
 1. 인터넷 가능한 승인 환경: `python tools/fetch_hf_model.py --repo amazon/chronos-2 --revision main --out transfer/models --model-spec configs/models/hf_chronos2.json`
    → 커밋 해시 고정, 필요한 파일만 다운로드, sha256 기록, 모델 JSON의 `artifact` 갱신
 2. 보안 검토 후 `transfer/models/model_store/...`를 운영 서버의 같은 상대 경로로 반입
-3. 운영 서버: `HF_HUB_OFFLINE=1` 상태에서 실행 (run_job.py가 import 전에 설정). 엔진은 해시를 재검증한 뒤 로컬 경로에서만 로드
+3. 운영 서버: `--no-auto-fetch`로 실행해 반입 파일의 해시를 재검증한 뒤 로컬 경로에서만 로드
 
 Python 패키지는 운영 서버와 같은 OS·CPU·Python 버전으로 wheel을 받아 반입하고, 인터넷 없는 서버에서 새 가상환경에 설치합니다.
 

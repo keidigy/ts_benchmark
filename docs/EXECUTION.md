@@ -3,7 +3,7 @@
 ## 실행 계약
 
 1. `dataset JSON`의 `splits.train`과 `splits.validation`만 AutoGluon 학습에 사용한다. 내부 검증 창을 정확히 해당 기간에 놓기 위해 두 기간은 연속이어야 한다. 검증 창은 validation 끝에서 `horizon` 길이로 잡으며 `model JSON`의 `max_val_windows`로 상한을 둔다. 학습 기록에는 사용한 기간, 창 개수, 제외된 시계열과 데이터·모델 해시를 저장한다. AutoGluon의 내부 검증 창과 `refit_full` 호출은 [공식 `fit` API](https://auto.gluon.ai/1.6/api/autogluon.timeseries.TimeSeriesPredictor.fit.html)를 따른다.
-2. `train` 작업은 FM의 `fit`이나 가중치 로드를 호출하지 않는다. FM은 Hugging Face에서 반입한 로컬 고정 가중치를 읽고, test 구간의 `backtest.origin_step` 간격으로 생성한 **모든 예측 시점**에 제로샷 추론한다.
+2. `train` 작업은 FM의 `fit`이나 가중치 로드를 호출하지 않는다. FM 파일이 없으면 실행 준비 단계에서 모델 JSON의 고정 커밋으로 누락 파일만 내려받고 SHA-256을 검증한다. 실제 추론은 로컬 가중치를 오프라인으로 읽고, test 구간의 `backtest.origin_step` 간격으로 생성한 **모든 예측 시점**에 제로샷 추론한다. `--no-auto-fetch`는 네트워크 다운로드를 끈다.
 3. ML 백테스트도 같은 test 예측 시점을 사용한다. `--trained-models-file`을 주면 앞서 저장한 ML을 검증 후 재로드한다. `require_trained_models=true`이면 학습 산출물이 빠진 모델을 재학습하지 않고 실패 처리한다. 백테스트 재사용 시 원본·전처리 데이터 해시도 학습 기록과 같아야 한다.
 4. 각 예측 시점의 입력은 그 시점까지의 target·과거 공변량 및 그때 확보 가능한 미래 확정 공변량으로 제한한다. `xxx`는 공변량을 제외하고 `xxx_cov`만 지원 공변량을 전달한다. `p10`, `p50`, `p90` 등 분위수는 `dataset JSON`의 `forecast.quantile_levels`로 요청하고, 누락되거나 순서가 뒤집힌 예측은 품질 게이트에서 차단한다.
 
@@ -26,7 +26,7 @@ uv pip install --python .venv-fm/bin/python -r requirements/fm-chronos3.txt
 
 FM 8종의 고정 커밋 가중치와 SHA-256을 로컬에 반입했다. Moirai-2와 TiRex-2는 의존성·런타임 충돌로 별도 환경을 사용한다. 전체 환경과 실행 방법은 [38개 모델 실행 준비](FULL_38_SETUP.md)를 따른다.
 
-새 체크아웃에는 가중치 파일이 포함되지 않는다. Chronos-3 mini는 다음 명령으로 같은 커밋을 받을 수 있으며 기본형과 `_cov`형 JSON의 파일 해시가 함께 갱신된다.
+새 체크아웃에는 가중치 파일이 포함되지 않는다. 모델 JSON에 등록된 리비전과 해시가 있으면 `engine.run_job` 또는 `tools.run_all_models --run`의 첫 실행이 누락 파일을 자동으로 받는다. 새로운 리비전을 반입하여 모델 JSON의 해시도 갱신하려면 다음 수동 명령을 사용한다.
 
 ```bash
 .venv-fm/bin/python tools/fetch_hf_model.py --repo amazon/chronos-3-mini --revision 5cb6b99d5bc3d8c2817dd54045e683835aba4746 --out . --model-spec configs/models/hf_chronos3_mini.json

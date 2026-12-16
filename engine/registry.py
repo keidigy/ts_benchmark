@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import importlib
 import importlib.metadata as md
+import os
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -64,6 +67,25 @@ def verify_artifact(spec: dict[str, Any], base_dir: Path) -> list[dict[str, str]
             raise SpecError(spec["model_id"], [f"해시 불일치 {f['path']}: 기록 {f['sha256'][:12]}…, 실제 {actual[:12]}…"])
         checked.append({"path": f["path"], "sha256": actual})
     return checked
+
+
+def ensure_artifact(spec: dict[str, Any], base_dir: Path, auto_fetch_missing: bool = True,
+                    model_registry_dir: str = "configs/models") -> list[dict[str, str]]:
+    """누락 파일만 별도 온라인 프로세스에서 받은 뒤 오프라인으로 재검증한다."""
+    try:
+        return verify_artifact(spec, base_dir)
+    except FileNotFoundError:
+        if not auto_fetch_missing or spec.get("backend") != "huggingface":
+            raise
+    env = os.environ.copy()
+    env["HF_HUB_OFFLINE"] = "0"
+    env["HF_HUB_DISABLE_TELEMETRY"] = "1"
+    subprocess.run(
+        [sys.executable, "-m", "tools.fetch_missing_models", "--model-id", spec["model_id"],
+         "--base-dir", str(Path(base_dir).resolve()), "--model-registry-dir", model_registry_dir],
+        cwd=Path(__file__).resolve().parents[1], env=env, check=True,
+    )
+    return verify_artifact(spec, base_dir)
 
 
 def check_packages(spec: dict[str, Any]) -> tuple[dict[str, str], list[str]]:
