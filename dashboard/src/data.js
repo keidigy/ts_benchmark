@@ -10,7 +10,13 @@ export async function loadWindow(datasetId, summary, seriesKey, startDate, endDa
   const months = summary.months.filter((month) => month >= startDate.slice(0, 7) && month <= endDate.slice(0, 7))
   const payloads = await Promise.all(months.map((month) => {
     const key = `${datasetId}/${month}`
-    if (!monthCache.has(key)) monthCache.set(key, getJson(`/data/${datasetId}/months/${month}.json`))
+    if (!monthCache.has(key)) {
+      const request = getJson(`/data/${datasetId}/months/${month}.json`).catch((error) => {
+        monthCache.delete(key)
+        throw error
+      })
+      monthCache.set(key, request)
+    }
     return monthCache.get(key)
   }))
   const result = { times: [], actual: [], predictions: Object.fromEntries(summary.models.map((m) => [m.id, []])) }

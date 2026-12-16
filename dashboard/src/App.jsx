@@ -50,10 +50,11 @@ function ForecastChart({ data, summary, enabled, showActual, loading }) {
     const yMin = min - span * 0.09, yMax = max + span * 0.09
     const x = (index) => pad.left + (index / Math.max(1, data.times.length - 1)) * (chartWidth - pad.left - pad.right)
     const y = (value) => pad.top + ((yMax - value) / (yMax - yMin)) * (chartHeight - pad.top - pad.bottom)
-    const path = (array) => indices.map((index, n) => {
+    const path = (array = []) => indices.map((index, n) => {
       const value = array[index]
+      if (!Number.isFinite(value)) return ''
       return `${n === 0 || !Number.isFinite(array[indices[n - 1]]) ? 'M' : 'L'}${x(index).toFixed(1)},${y(value).toFixed(1)}`
-    }).join(' ')
+    }).filter(Boolean).join(' ')
     return { active, indices, min: yMin, max: yMax, x, y, path }
   }, [data, enabled, models, showActual])
 
@@ -86,7 +87,7 @@ function ForecastChart({ data, summary, enabled, showActual, loading }) {
         <g clipPath="url(#plot-clip)">
           {graph.active.map((model) => <path key={model.id} d={graph.path(data.predictions[model.id])} fill="none" stroke={modelColor(model.id, models)} strokeWidth="1.5" strokeOpacity=".82" strokeDasharray={model.family === 'FM' ? undefined : '5 4'} strokeLinejoin="round" />)}
           {showActual && <path d={graph.path(data.actual)} fill="none" stroke="#e9f6f3" strokeWidth="3.6" strokeOpacity=".98" strokeLinejoin="round" />}
-          {hover !== null && <><line x1={graph.x(hover)} x2={graph.x(hover)} y1={pad.top} y2={chartHeight - pad.bottom} stroke="#d6e6ec" strokeWidth="1" strokeDasharray="4 4" opacity=".7" />{showActual && <circle cx={graph.x(hover)} cy={graph.y(data.actual[hover])} r="5" fill="#f4fffb" stroke="#122d3a" strokeWidth="2" />}</>}
+          {hover !== null && <><line x1={graph.x(hover)} x2={graph.x(hover)} y1={pad.top} y2={chartHeight - pad.bottom} stroke="#d6e6ec" strokeWidth="1" strokeDasharray="4 4" opacity=".7" />{showActual && Number.isFinite(data.actual[hover]) && <circle cx={graph.x(hover)} cy={graph.y(data.actual[hover])} r="5" fill="#f4fffb" stroke="#122d3a" strokeWidth="2" />}</>}
         </g>
       </svg>
       {hover !== null && <div className="plot-tooltip" style={{ left: `${Math.max(13, Math.min(77, graph.x(hover) / chartWidth * 100))}%` }}>
@@ -107,7 +108,7 @@ function Leaderboard({ scores, summary, mode, selectedModel, onSelect, familyFil
     <div className="table-scroll"><table><thead><tr><th>순위</th><th>모델</th><th>공변량</th><th>상대 MAE ↓</th><th>기준 대비 개선</th><th>MAE</th><th>핀볼 손실</th><th>80% 구간</th><th>실행률</th></tr></thead><tbody>{visible.map((row) => {
       const improvement = (1 - row.relativeMae) * 100
       return <tr key={row.id} className={mode === 'model' && row.id === selectedModel ? 'selected-row' : ''} onClick={() => onSelect(row.id)} tabIndex="0" onKeyDown={(event) => { if (event.key === 'Enter') onSelect(row.id) }}><td><span className={row.rank <= 3 ? 'rank top-rank' : 'rank'}>{String(row.rank).padStart(2, '0')}</span></td><td><div className="model-cell"><span className="model-dot" style={{ background: modelColor(row.id, summary.models) }} /><div><strong>{row.label}</strong><small>{familyLabel[row.family]}</small></div></div></td><td><span className={`covariate-badge ${row.covariates ? 'uses-covariates' : 'no-covariates'}`}>{row.covariates ? '사용' : '미사용'}</span></td><td><strong className="score-number">{formatNumber(row.relativeMae, 3)}×</strong></td><td><div className="improvement"><span className={improvement >= 0 ? 'positive' : 'negative'}>{improvement >= 0 ? '+' : ''}{formatNumber(improvement, 1)}%</span><div className="meter"><div style={{ width: `${Math.max(0, Math.min(100, improvement))}%` }} /></div></div></td><td>{formatNumber(row.mae)}</td><td>{formatNumber(row.pinball)}</td><td>{formatNumber(row.intervalCoverage * 100, 1)}%</td><td>{formatNumber(row.runCoverage * 100, 0)}%</td></tr>
-    })}</tbody></table></div>
+    })}</tbody></table>{visible.length === 0 && <p className="table-empty">검색 조건에 맞는 모델이 없습니다.</p>}</div>
   </section>
 }
 
@@ -132,6 +133,7 @@ export default function App() {
   useEffect(() => {
     if (!datasetId) return
     let active = true
+    setError('')
     getJson(`/data/${datasetId}/summary.json`).then((value) => {
       if (!active) return
       setSummary(value)
@@ -142,7 +144,7 @@ export default function App() {
       const scores = scoreModels(value, ...initial)
       setSelectedModel(scores[0]?.id || '')
       setEnabled(new Set([...scores.slice(0, 5).map((item) => item.id), value.baseline]))
-    }).catch((e) => setError(e.message))
+    }).catch((e) => { if (active) setError(e.message) })
     return () => { active = false }
   }, [datasetId])
   const days = summary?.series[0]?.dates || []
@@ -154,10 +156,11 @@ export default function App() {
   const pairScore = scores.find((row) => row.id === pair?.id)
 
   useEffect(() => {
-    if (!summary || !seriesKey || !startDate || !endDate) return
+    if (!summary || summary.dataset.id !== datasetId || !seriesKey || !startDate || !endDate) return
     let active = true
     setLoading(true)
-    loadWindow(datasetId, summary, seriesKey, startDate, endDate).then((value) => { if (active) { setWindowData(value); setLoading(false) } }).catch((e) => { if (active) { setError(e.message); setLoading(false) } })
+    setError('')
+    loadWindow(datasetId, summary, seriesKey, startDate, endDate).then((value) => { if (active) { setWindowData(value); setLoading(false) } }).catch((e) => { if (active) { setWindowData(null); setError(e.message); setLoading(false) } })
     return () => { active = false }
   }, [datasetId, summary, seriesKey, startDate, endDate])
 
@@ -165,6 +168,12 @@ export default function App() {
     setMode(next)
     if (next === 'model' && selected) setEnabled(new Set([selected.id, ...(pair ? [pair.id] : [])]))
     if (next === 'dataset' && summary) setEnabled(new Set([...scores.slice(0, 5).map((item) => item.id), summary.baseline]))
+  }
+  function chooseDataset(id) {
+    setSummary(null)
+    setWindowData(null)
+    setError('')
+    setDatasetId(id)
   }
   function chooseModel(id) {
     setSelectedModel(id)
@@ -186,9 +195,9 @@ export default function App() {
   return <div className="app-shell">
     <header className="topbar"><div className="brand"><span className="brand-mark"><span /></span><div><strong>TS BENCHMARK</strong></div></div><div className="topbar-right"><span className="live-dot" />백테스트 <span className="version-pill">v1.0</span></div></header>
     <main className="main-container">
-      <div className="page-intro"><div><h1>예측을 한눈에, <em>성능은 정확하게.</em></h1><p>같은 테스트 시점에서 38개 모델의 예측을 비교하고, 선택한 기간의 순위를 확인하세요.</p></div><button className="outline-button export-button" onClick={downloadCsv} disabled={!scores.length}><span>↓</span> CSV 내보내기</button></div>
+      <div className="page-intro"><div><h1>예측을 한눈에, <em>성능은 정확하게.</em></h1><p>같은 테스트 시점에서 {summary?.models.length || '여러'}개 모델의 예측을 비교하고, 선택한 기간의 순위를 확인하세요.</p></div><button className="outline-button export-button" onClick={downloadCsv} disabled={!scores.length}><span>↓</span> CSV 내보내기</button></div>
       {error && <div className="error-banner">데이터를 불러오지 못했습니다: {error}</div>}
-      <div className="modebar"><div className="segmented mode-segment"><button className={mode === 'dataset' ? 'active' : ''} onClick={() => switchMode('dataset')}>▦ &nbsp;데이터셋별</button><button className={mode === 'model' ? 'active' : ''} onClick={() => switchMode('model')}>◉ &nbsp;모델별</button></div><div className="modebar-selects"><label>데이터셋<select value={datasetId} onChange={(event) => setDatasetId(event.target.value)}>{catalog?.datasets.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>{mode === 'model' && <label>모델<select value={selected?.id || ''} onChange={(event) => chooseModel(event.target.value)}>{scores.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}</select></label>}<label>시계열<select value={seriesKey} onChange={(event) => setSeriesKey(event.target.value)}>{summary?.series.map((item) => <option key={item.key} value={item.key}>{item.itemId} · {targetLabel(item.target)}</option>)}</select></label></div></div>
+      <div className="modebar"><div className="segmented mode-segment"><button className={mode === 'dataset' ? 'active' : ''} onClick={() => switchMode('dataset')}>▦ &nbsp;데이터셋별</button><button className={mode === 'model' ? 'active' : ''} onClick={() => switchMode('model')}>◉ &nbsp;모델별</button></div><div className="modebar-selects"><label>데이터셋<select value={datasetId} onChange={(event) => chooseDataset(event.target.value)}>{catalog?.datasets.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>{mode === 'model' && <label>모델<select value={selected?.id || ''} onChange={(event) => chooseModel(event.target.value)}>{scores.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}</select></label>}<label>시계열<select value={seriesKey} onChange={(event) => setSeriesKey(event.target.value)}>{summary?.series.map((item) => <option key={item.key} value={item.key}>{item.itemId} · {targetLabel(item.target)}</option>)}</select></label></div></div>
       <div className="summary-strip"><div className="summary-item"><span>데이터셋</span><strong>{summary?.dataset.label || '—'}</strong><small>{summary?.series.length || 0}개 시계열 · {summary?.dataset.frequency || '—'} 간격</small></div><div className="summary-item"><span>비교 모델</span><strong>{summary?.models.length || 0}<i>개</i></strong><small>파운데이션 {summary?.models.filter((m) => m.family === 'FM').length || 0} · 머신러닝·기준 {summary?.models.filter((m) => m.family !== 'FM').length || 0}</small></div><div className="summary-item"><span>선택 기간</span><strong>{range[1] - range[0] + 1}<i>일</i></strong><small>전체 테스트 {days.length}일 중</small></div><div className="summary-item highlight"><span>{mode === 'model' ? '선택 모델 순위' : '현재 1위 모델'}</span><strong>{mode === 'model' ? `#${selected?.rank || '—'}` : (scores[0]?.label || '—')}</strong><small>{mode === 'model' ? selected?.label : `상대 MAE ${formatNumber(scores[0]?.relativeMae, 3)}×`}</small></div></div>
       <section className="chart-section"><div className="section-heading chart-heading"><div><h2>실측값과 예측의 흐름</h2><p>{prettyDate(startDate)} — {prettyDate(endDate)} <span className="section-separator">·</span> {summary?.series.find((item) => item.key === seriesKey)?.target ? targetLabel(summary.series.find((item) => item.key === seriesKey).target) : '전기가격'} <span className="section-separator">·</span> 실측은 굵은 선</p></div><div className="chart-key"><span><i className="key-line actual-key" /> 실측</span><span><i className="key-line fm-key" /> 파운데이션</span><span><i className="key-line ml-key" /> 머신러닝 / 기준</span></div></div><div className="chart-layout"><div className="chart-main"><ForecastChart data={windowData} summary={summary} enabled={enabled} showActual={showActual} loading={loading} /><div className="range-panel"><div className="range-top"><div><strong>테스트 기간 탐색</strong><span>{prettyDate(startDate)} <b>→</b> {prettyDate(endDate)}</span></div><div className="quick-ranges">{[[7, '7일'], [14, '14일'], [30, '30일'], [90, '90일'], [days.length, '전체']].map(([length, label]) => <button key={label} className={range[1] - range[0] + 1 === length ? 'active' : ''} onClick={() => setRecent(length)}>{label}</button>)}</div></div><div className="range-inputs"><label><span>시작</span><input aria-label="시작 날짜" type="range" min="0" max={Math.max(0, days.length - 1)} value={range[0]} onChange={(event) => setRange([Math.min(Number(event.target.value), range[1]), range[1]])} /></label><label><span>끝</span><input aria-label="끝 날짜" type="range" min="0" max={Math.max(0, days.length - 1)} value={range[1]} onChange={(event) => setRange([range[0], Math.max(Number(event.target.value), range[0])])} /></label></div></div></div><aside className="legend-panel"><div className="legend-head"><div><strong>모델 표시</strong><span>{enabled.size} / {summary?.models.length || 0} 선택됨</span></div><button onClick={() => setEnabled(new Set(summary?.models.map((item) => item.id) || []))}>전체</button></div><label className="legend-search"><span>⌕</span><input value={legendSearch} onChange={(event) => setLegendSearch(event.target.value)} placeholder="모델 찾기" /></label><label className="legend-row actual-toggle"><input type="checkbox" checked={showActual} onChange={(event) => setShowActual(event.target.checked)} /><span className="legend-swatch actual-swatch" /><span>실측값</span></label><div className="legend-groups">{['FM', 'ML', 'Naive'].map((family) => <div key={family} className="legend-group"><div className="legend-group-title">{family === 'FM' ? '파운데이션 모델' : family === 'ML' ? '머신러닝 모델' : '기준 모델'} <span>{legendModels.filter((model) => model.family === family).length}</span></div>{legendModels.filter((model) => model.family === family).map((model) => <label key={model.id} className="legend-row"><input type="checkbox" checked={enabled.has(model.id)} onChange={() => toggle(model.id)} /><span className={`legend-swatch ${family !== 'FM' ? 'dashed' : ''}`} style={{ color: modelColor(model.id, summary.models) }} /><span title={model.id}>{model.label}</span></label>)}</div>)}</div></aside></div></section>
       {mode === 'model' && selected && <div className="model-focus"><div><h2>{selected.label}</h2><p>{familyLabel[selected.family]} · {selected.covariates ? '미래 공변량 사용' : '공변량 미사용'} · {formatNumber(selected.runCoverage * 100, 0)}% 실행률</p></div><div className="focus-stat"><span>상대 MAE</span><strong>{formatNumber(selected.relativeMae, 3)}×</strong></div><div className="focus-stat"><span>데이터셋 내 순위</span><strong>#{selected.rank}<small> / {scores.length}</small></strong></div><div className="focus-stat"><span>대응 버전</span><strong>{pairScore ? `${formatNumber(pairScore.relativeMae, 3)}×` : '—'}</strong><small>{pair?.label || '해당 없음'}</small></div></div>}
