@@ -32,10 +32,15 @@ def quality_gate(pred: pd.DataFrame, sl: Slice, ds: DatasetSpec) -> tuple[pd.Dat
     vals = pred[["mean", *qs]].to_numpy(dtype=float)
     if not np.isfinite(vals).all():
         errors.append("NaN 또는 무한대 예측값")
-    if len(qs) > 1 and (np.diff(pred[qs].to_numpy(dtype=float), axis=1) < -1e-9).any():
-        errors.append("분위수 역전 (예: p10 > p50)")
-
     pred = pred.copy()
+    # 일부 확률 예측기는 분위수를 독립적으로 산출해 드물게 순서가 뒤집힌다.
+    # 행별 단조 재배열은 실측값을 사용하지 않으며, 보정한 행 수를 실행 기록에 남긴다.
+    if len(qs) > 1 and np.isfinite(vals).all():
+        quantiles = pred[qs].to_numpy(dtype=float)
+        crossed = (np.diff(quantiles, axis=1) < -1e-9).any(axis=1)
+        if crossed.any():
+            pred.loc[:, qs] = np.sort(quantiles, axis=1)
+            pred.attrs["quantile_rearranged_rows"] = int(crossed.sum())
     for t in ds.targets:
         if ds.target_meta(t).get("non_negative"):
             m = pred["target_name"] == t

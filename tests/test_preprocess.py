@@ -156,6 +156,23 @@ class PreprocessTest(unittest.TestCase):
         _, errors = quality_gate(pred, sl, ds)
         self.assertTrue(any("예측 대상 누락" in e for e in errors))
 
+    def test_crossed_quantiles_are_rearranged_and_counted(self):
+        ds = DatasetSpec(self.spec)
+        path, _ = preprocess_dataset(ds, self.base)
+        sl = slice_at(load_and_prepare(ds, self.base, path), ds, pd.Timestamp("2025-01-01 04:00"))
+        times = pd.date_range("2025-01-01 04:15", periods=2, freq="15min")
+        pred = pd.DataFrame([
+            {"item_id": "A", "target_name": target, "target_time": timestamp,
+             "mean": 11.0, "p10": 11.2 if target == "load" and i == 0 else 10.0,
+             "p50": 11.0, "p90": 12.0}
+            for target in ds.targets for i, timestamp in enumerate(times)
+        ])
+        fixed, errors = quality_gate(pred, sl, ds)
+        self.assertEqual(errors, [])
+        self.assertEqual(fixed.attrs["quantile_rearranged_rows"], 1)
+        self.assertEqual(fixed.loc[0, ["p10", "p50", "p90"]].tolist(), [11.0, 11.2, 12.0])
+        self.assertEqual(pred.loc[0, "p10"], 11.2)
+
     def test_sample_missing_targets_preserve_actuals_and_past_context(self):
         root = Path(__file__).resolve().parents[1]
         make(str(self.base / "data/sample_daily_demand.csv"))

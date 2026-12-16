@@ -160,6 +160,8 @@ def run(job_path: str, base_dir: str = ".", force: bool = False,
                 if errors:
                     failed_origins[str(origin)] = errors
                     continue
+                if pred.attrs.get("quantile_rearranged_rows"):
+                    status.setdefault("quantile_rearrangements", {})[str(origin)] = pred.attrs["quantile_rearranged_rows"]
                 forecasts.append(_finalize(pred, origin, model, ds, run_id, prepared.id_map))
             status["failed_origins"] = failed_origins
             status["status"] = "completed" if not failed_origins else "completed_with_failures"
