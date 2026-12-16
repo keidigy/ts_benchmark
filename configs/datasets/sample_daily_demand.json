@@ -50,7 +50,7 @@
   },
   "backtest": {
     "origin_step": 7,
-    "max_context_steps": 1024
+    "max_context_steps": 112
   },
   "preprocess": {
     "raw_frequency": "D",

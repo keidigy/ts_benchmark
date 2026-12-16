@@ -122,7 +122,8 @@ def export(dataset_path: Path, run_dir: Path, public_dir: Path) -> Path:
     index = load_json(index_path) if index_path.is_file() else {"datasets": []}
     entry = {"id": ds.dataset_id, "label": summary["dataset"]["label"],
              "description": summary["dataset"]["description"], "testStart": summary["dataset"]["testStart"],
-             "testEnd": summary["dataset"]["testEnd"], "models": len(models), "series": len(series)}
+             "testEnd": summary["dataset"]["testEnd"], "models": len(models), "series": len(series),
+             "lookbackSteps": ds.backtest["max_context_steps"]}
     index["datasets"] = sorted([v for v in index["datasets"] if v["id"] != ds.dataset_id] + [entry],
                                 key=lambda v: v["id"])
     write_json(index_path, index)

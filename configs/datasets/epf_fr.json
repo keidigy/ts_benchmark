@@ -70,7 +70,7 @@
   },
   "backtest": {
     "origin_step": 24,
-    "max_context_steps": 2048
+    "max_context_steps": 672
   },
   "benchmark": {
     "upstream": "https://zenodo.org/records/4624805",
