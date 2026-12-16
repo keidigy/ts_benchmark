@@ -1,0 +1,152 @@
+"""병합 백테스트 Parquet을 React 대시보드용 정적 JSON으로 내보낸다."""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from engine.specs import DatasetSpec, canonical_hash, load_json
+
+
+ROOT = Path(__file__).resolve().parents[1]
+BASELINE = "ag_seasonal_naive"
+
+
+def write_json(path: Path, value: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False), "utf-8")
+
+
+def model_label(model_id: str) -> str:
+    names = {
+        "chronos2": "Chronos-2", "chronos3_mini": "Chronos-3 mini",
+        "t0_gamma": "t0-gamma", "timesfm3": "TimesFM 3", "timestral_209m": "Timestral 209M",
+        "tirex2": "TiRex-2", "toto2": "Toto-2", "moirai2": "Moirai-2",
+        "auto_arima": "AutoARIMA", "auto_ets": "AutoETS", "deepar": "DeepAR",
+        "direct_tabular": "DirectTabular", "dlinear": "DLinear", "ets": "ETS",
+        "patch_tst": "PatchTST", "per_step_tabular": "PerStepTabular",
+        "recursive_tabular": "RecursiveTabular", "seasonal_naive": "SeasonalNaive",
+        "simple_feed_forward": "SimpleFeedForward", "tft": "Temporal Fusion Transformer",
+        "theta": "Theta", "tide": "TiDE", "wavenet": "WaveNet",
+    }
+    bare = model_id.removeprefix("hf_").removeprefix("ag_").removesuffix("_cov")
+    return names.get(bare, bare.replace("_", " ").title()) + (" + cov" if model_id.endswith("_cov") else "")
+
+
+def export(dataset_path: Path, run_dir: Path, public_dir: Path) -> Path:
+    ds = DatasetSpec(load_json(dataset_path), dataset_path)
+    manifest = load_json(run_dir / "manifest.json")
+    if manifest["mode"] != "merged_backtest" or manifest["dataset_id"] != ds.dataset_id:
+        raise ValueError("같은 데이터셋의 병합 백테스트 결과가 필요합니다")
+    if manifest["dataset_spec_hash"] != canonical_hash(ds.raw):
+        raise ValueError("병합 결과와 데이터셋 JSON의 해시가 다릅니다")
+    if BASELINE not in manifest["models"]:
+        raise ValueError(f"기준 모델 {BASELINE}이 없습니다")
+    fc = pd.read_parquet(run_dir / "forecasts.parquet")
+    fc = fc.sort_values(["item_id", "target_name", "target_time", "model_id"]).copy()
+    if fc.duplicated(["item_id", "target_name", "target_time", "model_id"]).any():
+        raise ValueError("대시보드 입력에 모델별 중복 예측 시각이 있습니다")
+    fc["date"] = fc["target_time"].dt.strftime("%Y-%m-%d")
+    fc["month"] = fc["target_time"].dt.strftime("%Y-%m")
+    fc["series_key"] = fc["item_id"].astype(str) + "::" + fc["target_name"].astype(str)
+    fc["abs_error"] = (fc["actual"] - fc["p50"]).abs()
+    fc["pinball"] = sum(np.maximum(q * (fc["actual"] - fc[f"p{int(q*100)}"]),
+                                    (q - 1) * (fc["actual"] - fc[f"p{int(q*100)}"]))
+                        for q in ds.quantile_levels) / len(ds.quantile_levels)
+    lo, hi = f"p{int(min(ds.quantile_levels)*100)}", f"p{int(max(ds.quantile_levels)*100)}"
+    fc["interval_hit"] = ((fc["actual"] >= fc[lo]) & (fc["actual"] <= fc[hi])).astype(int)
+
+    models = []
+    for model_id in sorted(manifest["models"]):
+        record = manifest["models"][model_id]
+        if record["status"] != "completed":
+            raise ValueError(f"완료되지 않은 모델: {model_id}")
+        models.append({"id": model_id, "label": model_label(model_id),
+                       "family": "FM" if model_id.startswith("hf_") else ("Naive" if model_id == BASELINE else "ML"),
+                       "covariates": model_id.endswith("_cov"), "version": record.get("version", "")})
+
+    daily = fc.groupby(["series_key", "date", "model_id"], sort=True).agg(
+        absSum=("abs_error", "sum"), pinballSum=("pinball", "sum"),
+        intervalHits=("interval_hit", "sum"), n=("actual", "count")).reset_index()
+    actual_daily = fc[fc.model_id == BASELINE].groupby(["series_key", "date"], sort=True).agg(
+        actualMean=("actual", "mean"), expected=("actual", "count")).reset_index()
+    series = []
+    for key, group in fc.groupby("series_key", sort=True):
+        item = str(group.item_id.iloc[0])
+        target = str(group.target_name.iloc[0])
+        dates_frame = actual_daily[actual_daily.series_key == key].sort_values("date")
+        dates = dates_frame.date.tolist()
+        by_model = {}
+        for model in models:
+            rows = daily[(daily.series_key == key) & (daily.model_id == model["id"])].set_index("date").reindex(dates)
+            by_model[model["id"]] = {
+                "absSum": rows.absSum.fillna(0).tolist(),
+                "pinballSum": rows.pinballSum.fillna(0).tolist(),
+                "intervalHits": rows.intervalHits.fillna(0).astype(int).tolist(),
+                "n": rows.n.fillna(0).astype(int).tolist(),
+            }
+        series.append({"key": key, "itemId": item, "target": target, "dates": dates,
+                       "actualMean": dates_frame.actualMean.round(3).tolist(),
+                       "expected": dates_frame.expected.astype(int).tolist(), "models": by_model})
+
+    output = public_dir / "data" / ds.dataset_id
+    for month, month_fc in fc.groupby("month", sort=True):
+        chunks = {}
+        for key, group in month_fc.groupby("series_key", sort=True):
+            actual = group[group.model_id == BASELINE].sort_values("target_time")
+            times = actual.target_time.dt.strftime("%Y-%m-%dT%H:%M:%S").tolist()
+            predictions = {}
+            for model in models:
+                rows = group[group.model_id == model["id"]].set_index("target_time").reindex(actual.target_time)
+                predictions[model["id"]] = [None if pd.isna(v) else round(float(v), 3) for v in rows.p50]
+            chunks[key] = {"times": times, "actual": actual.actual.round(3).tolist(),
+                           "predictions": predictions}
+        write_json(output / "months" / f"{month}.json", {"month": month, "series": chunks})
+
+    summary = {
+        "dataset": {"id": ds.dataset_id, "label": ds.dataset_id.replace("epf_", "EPF ").upper(),
+                    "description": ds.raw.get("description", ""), "frequency": ds.freq,
+                    "timezone": ds.schema.get("timezone", ""), "testStart": series[0]["dates"][0],
+                    "testEnd": series[0]["dates"][-1], "datasetHash": manifest["dataset_spec_hash"],
+                    "dataHash": manifest["data_sha256"], "gateAligned": False,
+                    "note": ds.raw.get("benchmark", {}).get("publication_note", "")},
+        "baseline": BASELINE, "models": models, "series": series,
+        "months": sorted(fc.month.unique().tolist()),
+    }
+    write_json(output / "summary.json", summary)
+
+    index_path = public_dir / "data" / "index.json"
+    index = load_json(index_path) if index_path.is_file() else {"datasets": []}
+    entry = {"id": ds.dataset_id, "label": summary["dataset"]["label"],
+             "description": summary["dataset"]["description"], "testStart": summary["dataset"]["testStart"],
+             "testEnd": summary["dataset"]["testEnd"], "models": len(models), "series": len(series)}
+    index["datasets"] = sorted([v for v in index["datasets"] if v["id"] != ds.dataset_id] + [entry],
+                                key=lambda v: v["id"])
+    write_json(index_path, index)
+
+    # 같은 정의의 전체 기간 MAE가 엔진 지표와 일치해야 한다.
+    source_metrics = pd.read_parquet(run_dir / "metrics_common.parquet").set_index("model_id")
+    if len(series) == 1:
+        item = series[0]
+        for model in models:
+            values = item["models"][model["id"]]
+            mae = sum(values["absSum"]) / sum(values["n"])
+            if not np.isclose(mae, source_metrics.loc[model["id"], "mae"], atol=1e-9):
+                raise ValueError(f"{model['id']}: 익스포트 MAE가 엔진 지표와 다릅니다")
+    return output
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dataset", required=True)
+    parser.add_argument("--run", required=True)
+    parser.add_argument("--public-dir", default="dashboard/public")
+    args = parser.parse_args()
+    print(export(ROOT / args.dataset, ROOT / args.run, ROOT / args.public_dir))
+
+
+if __name__ == "__main__":
+    main()

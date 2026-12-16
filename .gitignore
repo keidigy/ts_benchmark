@@ -24,5 +24,7 @@ transfer/
 *.safetensors
 *.pt
 *.pth
+dashboard/node_modules/
+dashboard/dist/
 data/epf/source/
 data/epf/*.parquet
