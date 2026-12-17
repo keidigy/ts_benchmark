@@ -14,7 +14,7 @@ React + Vite로 만든 정적 읽기 전용 대시보드입니다.
 
 Python 익스포터가 병합된 Parquet에서 `public/data/index.json`, `public/data/<dataset>/summary.json`, 월별 예측 JSON을 생성합니다. 일별 오차 합과 관측 수를 미리 계산해 슬라이더가 빠르게 반응합니다. 그래프는 선택 구간이 들어 있는 월별 파일만 읽습니다. 새 데이터셋도 같은 명령으로 추가할 수 있습니다.
 
-현재 게시된 EPF DE 결과는 **lookback 672시간**으로 실행한 38개 모델의 백테스트입니다. 나머지 EPF 지역(BE·FR·NP·PJM)도 같은 방식으로 실행·내보내기하면 데이터셋 선택 메뉴에 표시됩니다. `index.json`의 `lookbackSteps`는 게시된 실행 결과의 값을 기록합니다.
+게시된 EPF 결과는 **lookback 672시간**으로 실행한 38개 모델의 백테스트입니다. 게시된 지역 목록은 `public/data/index.json`에 기록되며, 새 지역을 실행·내보내기하면 데이터셋 선택 메뉴에 표시됩니다. `index.json`의 `lookbackSteps`는 게시된 실행 결과의 값을 기록합니다.
 
 ```bash
 cd ts_benchmark/dashboard
