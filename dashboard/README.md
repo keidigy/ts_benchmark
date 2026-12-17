@@ -14,7 +14,7 @@ React + Vite로 만든 정적 읽기 전용 대시보드입니다.
 
 Python 익스포터가 병합된 Parquet에서 `public/data/index.json`, `public/data/<dataset>/summary.json`, 월별 예측 JSON을 생성합니다. 일별 오차 합과 관측 수를 미리 계산해 슬라이더가 빠르게 반응합니다. 그래프는 선택 구간이 들어 있는 월별 파일만 읽습니다. 새 데이터셋도 같은 명령으로 추가할 수 있습니다.
 
-현재 게시된 EPF DE 결과는 **이전 lookback 2,048시간**으로 실행한 결과입니다. 데이터셋 JSON은 672시간으로 변경했으며, 새 결과를 보려면 모델 추론을 다시 실행하고 대시보드 데이터를 내보내야 합니다. `index.json`의 `lookbackSteps`는 게시된 실행 결과의 값을 기록합니다.
+현재 게시된 EPF DE 결과는 **lookback 672시간**으로 실행한 38개 모델의 백테스트입니다. 나머지 EPF 지역(BE·FR·NP·PJM)도 같은 방식으로 실행·내보내기하면 데이터셋 선택 메뉴에 표시됩니다. `index.json`의 `lookbackSteps`는 게시된 실행 결과의 값을 기록합니다.
 
 ```bash
 cd ts_benchmark/dashboard
@@ -22,6 +22,6 @@ npm ci --offline
 npm run dev
 ```
 
-672시간 설정으로 다시 실행한 결과가 준비되면 저장소 루트에서 `python -m tools.export_dashboard --dataset configs/datasets/epf_de.json --run <새 병합 결과 경로>`로 게시 데이터를 갱신합니다. 익스포터는 데이터셋 설정 해시가 다른 과거 결과를 거부합니다.
+새 병합 결과가 준비되면 저장소 루트에서 `python -m tools.export_dashboard --dataset configs/datasets/epf_<지역>.json --run <병합 결과 경로>`로 게시 데이터를 갱신합니다. 익스포터는 데이터셋 설정 해시가 다른 과거 결과를 거부합니다.
 
 `npm run build`는 `dist/`에 정적 사이트를 만듭니다. 파운데이션 모델 가중치와 원본 Parquet은 브라우저에 제공되지 않습니다.
