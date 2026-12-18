@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
+    "dev": "bash ./dev.sh",
     "build": "vite build",
     "test": "node --test src/*.test.js",
     "preview": "vite preview --host 127.0.0.1"

@@ -128,12 +128,12 @@ export default function App() {
   const [familyFilter, setFamilyFilter] = useState('전체')
   const [search, setSearch] = useState('')
 
-  useEffect(() => { getJson('/data/index.json').then((value) => { setCatalog(value); setDatasetId(value.datasets[0]?.id || '') }).catch((e) => setError(e.message)) }, [])
+  useEffect(() => { getJson('/api/data/index.json').then((value) => { setCatalog(value); setDatasetId(value.datasets[0]?.id || '') }).catch((e) => setError(e.message)) }, [])
   useEffect(() => {
     if (!datasetId) return
     let active = true
     setError('')
-    getJson(`/data/${datasetId}/summary.json`).then((value) => {
+    getJson(`/api/data/${datasetId}/summary.json`).then((value) => {
       if (!active) return
       setSummary(value)
       const days = value.series[0]?.dates.length || 0

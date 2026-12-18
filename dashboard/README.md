@@ -1,6 +1,6 @@
 # 시계열 벤치마크 대시보드
 
-React + Vite로 만든 정적 읽기 전용 대시보드입니다.
+React + Vite 화면과 로컬 Python 읽기 전용 API로 만든 대시보드입니다.
 
 ## 화면 구성
 
@@ -12,9 +12,9 @@ React + Vite로 만든 정적 읽기 전용 대시보드입니다.
 
 ## 데이터 계약
 
-Python 익스포터가 병합된 Parquet에서 `public/data/index.json`, `public/data/<dataset>/summary.json`, 월별 예측 JSON을 생성합니다. 일별 오차 합과 관측 수를 미리 계산해 슬라이더가 빠르게 반응합니다. 그래프는 선택 구간이 들어 있는 월별 파일만 읽습니다. 새 데이터셋도 같은 명령으로 추가할 수 있습니다.
+화면은 `/api/data`에서 데이터셋 목록·요약·월별 예측을 읽습니다. API는 `runs/full38/<dataset>_*/combined`에서 현재 데이터셋 JSON과 해시가 일치하는 최신 완료 결과를 찾고, `manifest.json`과 `forecasts.parquet`을 읽습니다. 최초 요청 때 생성한 JSON은 Git에서 제외된 `runs/dashboard_cache`에 저장합니다. 같은 실행 결과의 다음 요청은 캐시를 사용하며, 새 완료 실행이 생기면 자동으로 새 결과를 선택합니다. 월별 예측만 전송해 그래프 로딩을 줄이고, 일별 오차 합을 캐시해 슬라이더가 빠르게 반응합니다.
 
-게시된 EPF 결과는 **lookback 672시간**으로 실행한 38개 모델의 백테스트입니다. 게시된 지역 목록은 `public/data/index.json`에 기록되며, 새 지역을 실행·내보내기하면 데이터셋 선택 메뉴에 표시됩니다. `index.json`의 `lookbackSteps`는 게시된 실행 결과의 값을 기록합니다.
+현재 EPF 결과는 **lookback 672시간**으로 실행한 38개 모델의 백테스트입니다. 완료된 지역은 페이지를 새로고침하면 데이터셋 선택 메뉴에 자동 표시됩니다.
 
 ```bash
 cd ts_benchmark/dashboard
@@ -22,6 +22,6 @@ npm ci --offline
 npm run dev
 ```
 
-새 병합 결과가 준비되면 저장소 루트에서 `python -m tools.export_dashboard --dataset configs/datasets/epf_<지역>.json --run <병합 결과 경로>`로 게시 데이터를 갱신합니다. 익스포터는 데이터셋 설정 해시가 다른 과거 결과를 거부합니다.
+`npm run dev`는 로컬 API와 Vite를 함께 실행합니다. API가 이미 8765 포트에서 실행 중이면 그 프로세스를 사용합니다.
 
-`npm run build`는 `dist/`에 정적 사이트를 만듭니다. 파운데이션 모델 가중치와 원본 Parquet은 브라우저에 제공되지 않습니다.
+`npm run build`는 프런트엔드만 빌드합니다. 배포 환경에서도 `/api/data`를 제공하는 Python API와 실행 결과 저장소가 필요합니다. 기존 `public/data` 파일은 과거 정적 스냅샷이며 로컬 화면은 사용하지 않습니다. 파운데이션 모델 가중치와 원본 Parquet은 브라우저에 제공되지 않습니다.

@@ -11,7 +11,7 @@ export async function loadWindow(datasetId, summary, seriesKey, startDate, endDa
   const payloads = await Promise.all(months.map((month) => {
     const key = `${datasetId}/${month}`
     if (!monthCache.has(key)) {
-      const request = getJson(`/data/${datasetId}/months/${month}.json`).catch((error) => {
+      const request = getJson(`/api/data/${datasetId}/months/${month}.json`).catch((error) => {
         monthCache.delete(key)
         throw error
       })
