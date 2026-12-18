@@ -16,3 +16,12 @@
 .summary-strip.compact .summary-item{border-bottom:0}
 .table-scroll table{min-width:1540px}
 @media(max-width:520px){.summary-strip.compact{grid-template-columns:1fr}.summary-strip.compact .summary-item:first-child{border-right:0;border-bottom:1px solid #edf0ef}}
+.metric-heading{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:inherit;font:inherit;font-weight:inherit;letter-spacing:inherit;padding:0;white-space:nowrap;text-align:left;cursor:help}
+.metric-heading span{color:#9db9b1;font-size:11px;font-weight:600}
+.metric-heading:hover,.metric-heading:focus-visible{color:#2d8064}
+.metric-heading:focus-visible{outline:2px solid #53a884;outline-offset:4px;border-radius:2px}
+.metric-tooltip{position:fixed;z-index:100;width:min(320px,calc(100vw - 24px));max-height:50vh;overflow:auto;padding:15px 16px;border:1px solid #cce5d9;border-radius:10px;background:#fff;box-shadow:0 15px 40px #142e3440;color:#375159;white-space:normal;font-size:12px;line-height:1.5;pointer-events:none}
+.metric-tooltip strong{display:block;color:#205a4c;font-size:13px;margin-bottom:6px}
+.metric-tooltip p{margin:0 0 9px}
+.metric-tooltip code{display:block;padding:8px 9px;border-radius:6px;background:#edf7f1;color:#244e45;font-family:inherit;font-size:11px;line-height:1.55;white-space:normal;overflow-wrap:anywhere}
+.metric-tooltip small{display:block;margin-top:9px;color:#748b8e;font-size:11px}

@@ -1,11 +1,41 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { counterpart, formatNumber, getJson, loadWindow, prettyDate, scoreModels } from './data.js'
+import { createPortal } from 'react-dom'
+import { counterpart, ELO_METRIC_WEIGHTS, formatNumber, getJson, loadWindow, prettyDate, scoreModels } from './data.js'
 
 const familyLabel = { FM: '파운데이션', ML: '머신러닝', Naive: '기준 모델' }
 const COLORS = ['#6c91ff', '#f0a95c', '#5bd4b1', '#d98bf4', '#ff7e87', '#77c6ed', '#d0d776', '#a6a5fa', '#f2ba83', '#89d5c6']
 const chartWidth = 1000
 const chartHeight = 356
 const pad = { left: 62, right: 22, top: 23, bottom: 36 }
+
+const metricHelp = {
+  rank: { title: '순위', description: '선택한 테스트 기간의 Elo 점수가 높은 순서입니다.', formula: '순위 = Elo 내림차순 (동점이면 상대 MAE 오름차순)' },
+  model: { title: '모델', description: '예측을 생성한 모델과 모델 계열입니다.', formula: '파운데이션 / 머신러닝 / 기준 모델' },
+  covariates: { title: '공변량', description: '예측 시점에 사용한 외생변수의 포함 여부입니다.', formula: '사용 = 공변량 사용 버전' },
+  elo: { title: 'Elo', description: '각 시계열·날짜에서 완전한 예측을 한 모델을 일별 MAE·RMSE·sMAPE로 각각 순위 매깁니다. 세 순위의 가중 평균이 낮은 모델이 쌍별 대결에서 이깁니다.', formula: `일별 종합 순위 = MAE 순위 × ${ELO_METRIC_WEIGHTS.mae * 100}% + RMSE 순위 × ${ELO_METRIC_WEIGHTS.rmse * 100}% + sMAPE 순위 × ${ELO_METRIC_WEIGHTS.smape * 100}%; Elo = 1000 + 400 × log₁₀(Bradley–Terry 강도 / 강도의 기하평균)`, note: '동률은 순위와 승점을 반씩 나눕니다. 점수가 무한대로 치우치지 않도록 평균 상대와 가상 무승부 1회를 더합니다.' },
+  mae: { title: 'MAE · 평균 절대오차', description: '전체 유효 예측의 평균 오차 크기입니다. 낮을수록 좋습니다.', formula: 'MAE = Σ|실측값 − 예측 중앙값(p50)| / 유효 예측 수' },
+  relativeMae: { title: '상대 MAE', description: '각 시계열의 MAE를 SeasonalNaive와 비교한 뒤 시계열 간 평균을 냅니다. 1보다 작으면 기준 모델보다 좋습니다.', formula: '상대 MAE = 시계열별 (모델 절대오차 합 / 기준 절대오차 합)의 평균' },
+  rmse: { title: 'RMSE · 평균 제곱근 오차', description: '큰 오차에 더 민감한 지표입니다. 낮을수록 좋습니다.', formula: 'RMSE = √[Σ(실측값 − 예측 중앙값)² / 유효 예측 수]' },
+  relativeRmse: { title: '상대 RMSE', description: '시계열별 모델 RMSE를 SeasonalNaive RMSE로 나눈 뒤 평균합니다.', formula: '상대 RMSE = 시계열별 (모델 RMSE / 기준 RMSE)의 평균' },
+  smape: { title: 'sMAPE · 대칭 평균 절대 백분율 오차', description: '실측값과 예측값의 크기를 함께 분모에 둔 백분율 오차입니다. 낮을수록 좋습니다.', formula: 'sMAPE = 평균[200 × |실측값 − 예측 중앙값| / (|실측값| + |예측 중앙값|)]', note: '두 값이 모두 0이면 해당 예측의 오차를 0%로 계산합니다.' },
+  relativeSmape: { title: '상대 sMAPE', description: '시계열별 sMAPE를 SeasonalNaive와 비교한 뒤 평균합니다.', formula: '상대 sMAPE = 시계열별 (모델 sMAPE / 기준 sMAPE)의 평균' },
+  improvement: { title: '기준 대비 개선', description: 'SeasonalNaive 대비 상대 MAE가 얼마나 줄었는지 나타냅니다. 클수록 좋습니다.', formula: '개선율 = (1 − 상대 MAE) × 100%' },
+  pinball: { title: '핀볼 손실', description: '분위수 예측이 실측값을 얼마나 잘 맞추는지 나타냅니다. 낮을수록 좋습니다.', formula: 'Lq = max[q(y − ŷq), (q − 1)(y − ŷq)]; p10·p50·p90 손실의 평균' },
+  interval: { title: '80% 구간 포함률', description: '실측값이 예측 p10과 p90 사이에 들어간 비율입니다. 명목 구간은 80%입니다.', formula: '포함률 = p10 ≤ 실측값 ≤ p90인 유효 예측 수 / 유효 예측 수 × 100%' },
+  coverage: { title: '실행률', description: '선택 기간에 필요한 예측 중 실제로 결과가 있는 비율입니다.', formula: '실행률 = 유효 예측 수 / 예상 예측 수 × 100%' },
+}
+
+function MetricHeader({ name, label }) {
+  const [position, setPosition] = useState(null)
+  const help = metricHelp[name]
+  function show(event) {
+    const rect = event.currentTarget.getBoundingClientRect()
+    const below = rect.bottom + 210 < window.innerHeight
+    setPosition({ left: Math.max(12, Math.min(window.innerWidth - 332, rect.left)),
+      top: below ? rect.bottom + 8 : Math.max(8, rect.top - 210) })
+  }
+  return <th><button type="button" className="metric-heading" onPointerEnter={show} onPointerLeave={() => setPosition(null)} onFocus={show} onBlur={() => setPosition(null)} aria-label={`${help.title} 계산 설명`} aria-describedby={position ? `metric-tip-${name}` : undefined}>{label}<span aria-hidden="true">ⓘ</span></button>{position && createPortal(<div id={`metric-tip-${name}`} className="metric-tooltip" role="tooltip" style={position}><strong>{help.title}</strong><p>{help.description}</p><code>{help.formula}</code>{help.note && <small>{help.note}</small>}</div>, document.body)}</th>
+}
 
 function modelColor(modelId, models) {
   const base = modelId.replace(/_cov$/, '')
@@ -122,10 +152,10 @@ function ForecastChart({ data, summary, enabled, showActual, loading, onSelectRa
 function Leaderboard({ scores, summary, mode, selectedModel, onSelect, familyFilter, setFamilyFilter, search, setSearch }) {
   const visible = scores.filter((row) => (familyFilter === '전체' || row.family === familyFilter) && `${row.label} ${row.id}`.toLowerCase().includes(search.toLowerCase()))
   return <section className="table-card">
-    <div className="section-heading table-heading"><div><h2>{mode === 'dataset' ? '모델 리더보드' : '모델 순위 비교'}</h2><p>선택 기간의 일별 대결로 계산한 Elo · 높을수록 상위</p></div><span className="count-pill">{visible.length} / {scores.length} 모델</span></div>
+    <div className="section-heading table-heading"><div><h2>{mode === 'dataset' ? '모델 리더보드' : '모델 순위 비교'}</h2><p>일별 MAE·RMSE·sMAPE 가중 순위 대결로 계산한 Elo · 높을수록 상위</p></div><span className="count-pill">{visible.length} / {scores.length} 모델</span></div>
     <div className="table-toolbar"><div className="segmented small">{['전체', 'FM', 'ML', 'Naive'].map((family) => <button key={family} className={familyFilter === family ? 'active' : ''} onClick={() => setFamilyFilter(family)}>{familyLabel[family] || family}</button>)}</div><label className="search-box"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="모델 검색" /></label></div>
     <div className="table-scroll"><table><thead><tr>
-      <th>순위</th><th>모델</th><th>공변량</th><th>Elo ↑</th><th>MAE</th><th>상대 MAE</th><th>RMSE</th><th>상대 RMSE</th><th>sMAPE</th><th>상대 sMAPE</th><th>기준 대비 개선</th><th>핀볼 손실</th><th>80% 구간</th><th>실행률</th>
+      <MetricHeader name="rank" label="순위" /><MetricHeader name="model" label="모델" /><MetricHeader name="covariates" label="공변량" /><MetricHeader name="elo" label="Elo ↑" /><MetricHeader name="mae" label="MAE" /><MetricHeader name="relativeMae" label="상대 MAE" /><MetricHeader name="rmse" label="RMSE" /><MetricHeader name="relativeRmse" label="상대 RMSE" /><MetricHeader name="smape" label="sMAPE" /><MetricHeader name="relativeSmape" label="상대 sMAPE" /><MetricHeader name="improvement" label="기준 대비 개선" /><MetricHeader name="pinball" label="핀볼 손실" /><MetricHeader name="interval" label="80% 구간" /><MetricHeader name="coverage" label="실행률" />
     </tr></thead><tbody>{visible.map((row) => {
       const improvement = row.relativeMae == null ? null : (1 - row.relativeMae) * 100
       return <tr key={row.id} className={mode === 'model' && row.id === selectedModel ? 'selected-row' : ''} onClick={() => onSelect(row.id)} tabIndex="0" onKeyDown={(event) => { if (event.key === 'Enter') onSelect(row.id) }}>
@@ -292,7 +322,7 @@ export default function App() {
       <section className="chart-section"><div className="section-heading chart-heading"><div><h2>{summary?.dataset.label || '데이터셋'}</h2><p>{prettyDate(startDate)} — {prettyDate(endDate)}</p></div><div className="chart-key"><span><i className="key-line actual-key" /> 실측</span><span><i className="key-line fm-key" /> 파운데이션</span><span><i className="key-line ml-key" /> 머신러닝 / 기준</span></div></div><div className="chart-layout"><div className="chart-main"><ForecastChart data={windowData} summary={summary} enabled={enabled} showActual={showActual} loading={loading} onSelectRange={zoomToDates} /><div className="range-panel"><div className="range-top"><div><strong>테스트 기간 탐색</strong><span>{prettyDate(startDate)} <b>→</b> {prettyDate(endDate)}</span></div><div className="quick-ranges">{[[7, '7일'], [14, '14일'], [30, '30일'], [90, '90일'], [days.length, '전체']].map(([length, label]) => <button key={label} className={range[1] - range[0] + 1 === length ? 'active' : ''} onClick={() => setRecent(length)}>{label}</button>)}</div></div><RangeSlider range={range} max={days.length - 1} onChange={setRange} /></div></div><aside className="legend-panel"><div className="legend-head"><div><strong>모델 표시</strong><span>{enabled.size} / {summary?.models.length || 0} 선택됨</span></div><button onClick={() => setEnabled(new Set(summary?.models.map((item) => item.id) || []))}>전체</button></div><label className="legend-search"><span>⌕</span><input value={legendSearch} onChange={(event) => setLegendSearch(event.target.value)} placeholder="모델 찾기" /></label><label className="legend-row actual-toggle"><input type="checkbox" checked={showActual} onChange={(event) => setShowActual(event.target.checked)} /><span className="legend-swatch actual-swatch" /><span>실측값</span></label><div className="legend-groups">{['FM', 'ML', 'Naive'].map((family) => <div key={family} className="legend-group"><div className="legend-group-title">{family === 'FM' ? '파운데이션 모델' : family === 'ML' ? '머신러닝 모델' : '기준 모델'} <span>{legendModels.filter((model) => model.family === family).length}</span></div>{legendModels.filter((model) => model.family === family).map((model) => <label key={model.id} className="legend-row"><input type="checkbox" checked={enabled.has(model.id)} onChange={() => toggle(model.id)} /><span className={`legend-swatch ${family !== 'FM' ? 'dashed' : ''}`} style={{ color: modelColor(model.id, summary.models) }} /><span title={model.id}>{model.label}</span></label>)}</div>)}</div></aside></div></section>
       {mode === 'model' && selected && <div className="model-focus"><div><h2>{selected.label}</h2><p>{familyLabel[selected.family]} · {selected.covariates ? '미래 공변량 사용' : '공변량 미사용'} · {formatNumber(selected.runCoverage * 100, 0)}% 실행률</p></div><div className="focus-stat"><span>Elo</span><strong>{formatNumber(selected.elo, 0)}</strong></div><div className="focus-stat"><span>데이터셋 내 순위</span><strong>#{selected.rank}<small> / {scores.length}</small></strong></div><div className="focus-stat"><span>대응 버전 Elo</span><strong>{pairScore ? formatNumber(pairScore.elo, 0) : '—'}</strong><small>{pair?.label || '해당 없음'}</small></div></div>}
       <Leaderboard scores={scores} summary={summary || { models: [] }} mode={mode} selectedModel={selected?.id} onSelect={chooseModel} familyFilter={familyFilter} setFamilyFilter={setFamilyFilter} search={search} setSearch={setSearch} />
-      <div className="method-note"><span>ⓘ</span><p>Elo 순위는 선택 기간의 시계열·날짜별 MAE 대결을 Bradley–Terry 모형으로 적합합니다. 상대 지표는 시계열별 SeasonalNaive 대비 비율의 평균이며, sMAPE는 분모가 0이면 0으로 계산합니다. 이 화면은 과거 백테스트이며, 공변량의 실제 발행 시각을 검증할 수 없습니다. {publishedLookback && `게시된 결과의 과거 입력 상한은 ${publishedLookback.toLocaleString('ko-KR')}${summary?.dataset.frequency === 'h' ? '시간' : summary?.dataset.frequency === 'D' ? '일' : '스텝'}입니다.`} <a href="https://energybench.foretec.co/methodology.html#gate-aligned" target="_blank" rel="noreferrer">참고 방법론 ↗</a></p></div>
+      <div className="method-note"><span>ⓘ</span><p>Elo 순위는 선택 기간의 시계열·날짜별 MAE {ELO_METRIC_WEIGHTS.mae * 100}%·RMSE {ELO_METRIC_WEIGHTS.rmse * 100}%·sMAPE {ELO_METRIC_WEIGHTS.smape * 100}% 가중 순위로 대결한 뒤 Bradley–Terry 모형으로 적합합니다. 상대 지표는 시계열별 SeasonalNaive 대비 비율의 평균이며, sMAPE는 분모가 0이면 0으로 계산합니다. 이 화면은 과거 백테스트이며, 공변량의 실제 발행 시각을 검증할 수 없습니다. {publishedLookback && `게시된 결과의 과거 입력 상한은 ${publishedLookback.toLocaleString('ko-KR')}${summary?.dataset.frequency === 'h' ? '시간' : summary?.dataset.frequency === 'D' ? '일' : '스텝'}입니다.`} <a href="https://energybench.foretec.co/methodology.html#gate-aligned" target="_blank" rel="noreferrer">참고 방법론 ↗</a></p></div>
     </main>
   </div>
 }

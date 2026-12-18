@@ -44,3 +44,20 @@ test('Elo uses daily wins while RMSE and sMAPE use selected-period errors', () =
   assert.ok(Math.abs(winner.smape - 100 * 1.7 / 3) < 1e-10)
   assert.ok(Math.abs(winner.relativeSmape - 1.7 / 0.6) < 1e-10)
 })
+
+test('Elo game uses the weighted average of daily metric ranks', () => {
+  const summary = {
+    baseline: 'baseline', models: [{ id: 'baseline' }, { id: 'lower_mae' }],
+    series: [{
+      dates: ['2025-01-01'], expected: [2],
+      models: {
+        baseline: { absSum: [3.5], squaredSum: [6.25], smapeSum: [0.4], pinballSum: [0], intervalHits: [0], n: [2] },
+        lower_mae: { absSum: [3], squaredSum: [9], smapeSum: [0.5], pinballSum: [0], intervalHits: [0], n: [2] },
+      },
+    }],
+  }
+  const [winner, other] = scoreModels(summary, 0, 0)
+  assert.equal(winner.id, 'baseline')
+  assert.ok(winner.elo > other.elo)
+  assert.ok(winner.mae > other.mae)
+})

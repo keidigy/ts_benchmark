@@ -1,4 +1,5 @@
 const monthCache = new Map()
+export const ELO_METRIC_WEIGHTS = Object.freeze({ mae: 0.4, rmse: 0.3, smape: 0.3 })
 
 export async function getJson(path) {
   const response = await fetch(path)
@@ -40,7 +41,8 @@ function eloRatings(summary, startDate, endDate) {
   const meetings = Array.from({ length: count }, () => new Float64Array(count))
   const appearances = new Uint32Array(count)
 
-  // Each complete series/day is one race. Compare daily MAE on identical targets.
+  // Rank complete forecasts on each metric within the same series/day. A weighted
+  // mean of those ranks decides the race; Bradley–Terry turns races into Elo.
   for (const series of summary.series) {
     for (let day = 0; day < series.dates.length; day += 1) {
       if (series.dates[day] < startDate || series.dates[day] > endDate) continue
@@ -49,17 +51,29 @@ function eloRatings(summary, startDate, endDate) {
       const entrants = []
       for (let model = 0; model < count; model += 1) {
         const stats = series.models[summary.models[model].id]
-        if (stats?.n[day] !== expected || !Number.isFinite(stats.absSum[day])) continue
-        entrants.push([model, stats.absSum[day] / expected])
+        if (stats?.n[day] !== expected || ![stats.absSum?.[day], stats.squaredSum?.[day], stats.smapeSum?.[day]].every(Number.isFinite)) continue
+        entrants.push({ model, mae: stats.absSum[day] / expected,
+          rmse: Math.sqrt(stats.squaredSum[day] / expected), smape: stats.smapeSum[day] / expected,
+          weightedRank: 0 })
         appearances[model] += 1
       }
+      for (const [metric, weight] of Object.entries(ELO_METRIC_WEIGHTS)) {
+        const ranked = [...entrants].sort((a, b) => a[metric] - b[metric])
+        for (let start = 0; start < ranked.length;) {
+          let end = start + 1
+          while (end < ranked.length && ranked[end][metric] === ranked[start][metric]) end += 1
+          const tiedRank = (start + 1 + end) / 2
+          for (let index = start; index < end; index += 1) ranked[index].weightedRank += weight * tiedRank
+          start = end
+        }
+      }
       for (let a = 0; a < entrants.length; a += 1) {
-        const [i, errorI] = entrants[a]
+        const { model: i, weightedRank: rankI } = entrants[a]
         for (let b = a + 1; b < entrants.length; b += 1) {
-          const [j, errorJ] = entrants[b]
+          const { model: j, weightedRank: rankJ } = entrants[b]
           meetings[i][j] += 1
           meetings[j][i] += 1
-          const result = errorI < errorJ ? 1 : errorI > errorJ ? 0 : 0.5
+          const result = rankI < rankJ - 1e-9 ? 1 : rankI > rankJ + 1e-9 ? 0 : 0.5
           wins[i][j] += result
           wins[j][i] += 1 - result
         }
