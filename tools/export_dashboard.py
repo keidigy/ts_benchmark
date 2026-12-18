@@ -13,6 +13,7 @@ from engine.specs import DatasetSpec, canonical_hash, load_json
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = "ag_seasonal_naive"
+EXPORT_VERSION = 2
 
 
 def write_json(path: Path, value: object) -> None:
@@ -53,6 +54,9 @@ def export(dataset_path: Path, run_dir: Path, public_dir: Path) -> Path:
     fc["month"] = fc["target_time"].dt.strftime("%Y-%m")
     fc["series_key"] = fc["item_id"].astype(str) + "::" + fc["target_name"].astype(str)
     fc["abs_error"] = (fc["actual"] - fc["p50"]).abs()
+    fc["squared_error"] = (fc["actual"] - fc["p50"]) ** 2
+    smape_denominator = fc["actual"].abs() + fc["p50"].abs()
+    fc["smape"] = np.where(smape_denominator > 0, 2 * fc["abs_error"] / smape_denominator, 0.0)
     fc["pinball"] = sum(np.maximum(q * (fc["actual"] - fc[f"p{int(q*100)}"]),
                                     (q - 1) * (fc["actual"] - fc[f"p{int(q*100)}"]))
                         for q in ds.quantile_levels) / len(ds.quantile_levels)
@@ -69,8 +73,9 @@ def export(dataset_path: Path, run_dir: Path, public_dir: Path) -> Path:
                        "covariates": model_id.endswith("_cov"), "version": record.get("version", "")})
 
     daily = fc.groupby(["series_key", "date", "model_id"], sort=True).agg(
-        absSum=("abs_error", "sum"), pinballSum=("pinball", "sum"),
-        intervalHits=("interval_hit", "sum"), n=("actual", "count")).reset_index()
+        absSum=("abs_error", "sum"), squaredSum=("squared_error", "sum"),
+        smapeSum=("smape", "sum"), pinballSum=("pinball", "sum"),
+        intervalHits=("interval_hit", "sum"), n=("abs_error", "count")).reset_index()
     actual_daily = fc[fc.model_id == BASELINE].groupby(["series_key", "date"], sort=True).agg(
         actualMean=("actual", "mean"), expected=("actual", "count")).reset_index()
     series = []
@@ -84,6 +89,8 @@ def export(dataset_path: Path, run_dir: Path, public_dir: Path) -> Path:
             rows = daily[(daily.series_key == key) & (daily.model_id == model["id"])].set_index("date").reindex(dates)
             by_model[model["id"]] = {
                 "absSum": rows.absSum.fillna(0).tolist(),
+                "squaredSum": rows.squaredSum.fillna(0).tolist(),
+                "smapeSum": rows.smapeSum.fillna(0).tolist(),
                 "pinballSum": rows.pinballSum.fillna(0).tolist(),
                 "intervalHits": rows.intervalHits.fillna(0).astype(int).tolist(),
                 "n": rows.n.fillna(0).astype(int).tolist(),

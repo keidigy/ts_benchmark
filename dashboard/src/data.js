@@ -34,13 +34,74 @@ export async function loadWindow(datasetId, summary, seriesKey, startDate, endDa
   return result
 }
 
+function eloRatings(summary, startDate, endDate) {
+  const count = summary.models.length
+  const wins = Array.from({ length: count }, () => new Float64Array(count))
+  const meetings = Array.from({ length: count }, () => new Float64Array(count))
+  const appearances = new Uint32Array(count)
+
+  // Each complete series/day is one race. Compare daily MAE on identical targets.
+  for (const series of summary.series) {
+    for (let day = 0; day < series.dates.length; day += 1) {
+      if (series.dates[day] < startDate || series.dates[day] > endDate) continue
+      const expected = series.expected[day]
+      if (!expected) continue
+      const entrants = []
+      for (let model = 0; model < count; model += 1) {
+        const stats = series.models[summary.models[model].id]
+        if (stats?.n[day] !== expected || !Number.isFinite(stats.absSum[day])) continue
+        entrants.push([model, stats.absSum[day] / expected])
+        appearances[model] += 1
+      }
+      for (let a = 0; a < entrants.length; a += 1) {
+        const [i, errorI] = entrants[a]
+        for (let b = a + 1; b < entrants.length; b += 1) {
+          const [j, errorJ] = entrants[b]
+          meetings[i][j] += 1
+          meetings[j][i] += 1
+          const result = errorI < errorJ ? 1 : errorI > errorJ ? 0 : 0.5
+          wins[i][j] += result
+          wins[j][i] += 1 - result
+        }
+      }
+    }
+  }
+
+  // Batch Bradley–Terry fit; one virtual draw against a unit-strength opponent
+  // keeps ratings finite even for an undefeated model.
+  const strength = new Float64Array(count).fill(1)
+  for (let iteration = 0; iteration < 300; iteration += 1) {
+    const next = new Float64Array(count)
+    let change = 0
+    for (let i = 0; i < count; i += 1) {
+      let totalWins = 0.5
+      let denominator = 1 / (strength[i] + 1)
+      for (let j = 0; j < count; j += 1) {
+        if (i === j || !meetings[i][j]) continue
+        totalWins += wins[i][j]
+        denominator += meetings[i][j] / (strength[i] + strength[j])
+      }
+      next[i] = totalWins / denominator
+      change = Math.max(change, Math.abs(Math.log(next[i] / strength[i])))
+    }
+    strength.set(next)
+    if (change < 1e-8) break
+  }
+  const logs = Array.from(strength, (value) => Math.log10(value))
+  const center = logs.reduce((a, b) => a + b, 0) / (count || 1)
+  return logs.map((value, index) => appearances[index] ? 1000 + 400 * (value - center) : null)
+}
+
 export function scoreModels(summary, startIndex, endIndex) {
-  if (!summary) return []
-  const startDate = summary.series[0]?.dates[startIndex]
-  const endDate = summary.series[0]?.dates[endIndex]
-  return summary.models.map((model) => {
-    const seriesScores = []
-    let absSum = 0, pinballSum = 0, hits = 0, observed = 0, expected = 0
+  if (!summary?.series.length) return []
+  const startDate = summary.series[0].dates[startIndex]
+  const endDate = summary.series[0].dates[endIndex]
+  if (!startDate || !endDate) return []
+  const ratings = eloRatings(summary, startDate, endDate)
+  return summary.models.map((model, modelIndex) => {
+    const maeRatios = [], rmseRatios = [], smapeRatios = []
+    let absSum = 0, squaredSum = 0, smapeSum = 0, pinballSum = 0
+    let hits = 0, observed = 0, expected = 0
     for (const series of summary.series) {
       const first = series.dates.findIndex((date) => date >= startDate)
       if (first < 0 || series.dates[first] > endDate) continue
@@ -48,27 +109,42 @@ export function scoreModels(summary, startIndex, endIndex) {
       while (last + 1 < series.dates.length && series.dates[last + 1] <= endDate) last += 1
       const stats = series.models[model.id]
       const baseline = series.models[summary.baseline]
-      const sum = (values) => values.slice(first, last + 1).reduce((a, b) => a + b, 0)
-      const modelAbs = sum(stats.absSum)
-      const baseAbs = sum(baseline.absSum)
-      seriesScores.push(baseAbs > 0 ? modelAbs / baseAbs : null)
+      const sum = (values) => values ? values.slice(first, last + 1).reduce((a, b) => a + b, 0) : null
+      const modelAbs = sum(stats.absSum), baseAbs = sum(baseline.absSum)
+      const modelSquared = sum(stats.squaredSum), baseSquared = sum(baseline.squaredSum)
+      const modelSmape = sum(stats.smapeSum), baseSmape = sum(baseline.smapeSum)
+      const modelN = sum(stats.n), baseN = sum(baseline.n)
+      if (baseAbs > 0) maeRatios.push(modelAbs / baseAbs)
+      if (baseSquared > 0 && modelSquared !== null && modelN > 0 && baseN > 0)
+        rmseRatios.push(Math.sqrt(modelSquared / modelN) / Math.sqrt(baseSquared / baseN))
+      if (baseSmape > 0 && modelSmape !== null) smapeRatios.push(modelSmape / baseSmape)
       absSum += modelAbs
+      squaredSum += modelSquared || 0
+      smapeSum += modelSmape || 0
       pinballSum += sum(stats.pinballSum)
       hits += sum(stats.intervalHits)
-      observed += sum(stats.n)
+      observed += modelN
       expected += sum(series.expected)
     }
-    const valid = seriesScores.filter((v) => v !== null)
+    const average = (values) => values.length ? values.reduce((a, b) => a + b, 0) / values.length : null
+    const hasSquared = summary.series.every((series) => series.models[model.id].squaredSum)
+    const hasSmape = summary.series.every((series) => series.models[model.id].smapeSum)
     return {
       ...model,
-      relativeMae: valid.length ? valid.reduce((a, b) => a + b, 0) / valid.length : null,
+      elo: ratings[modelIndex],
+      relativeMae: average(maeRatios),
+      relativeRmse: average(rmseRatios),
+      relativeSmape: average(smapeRatios),
       mae: observed ? absSum / observed : null,
+      rmse: observed && hasSquared ? Math.sqrt(squaredSum / observed) : null,
+      smape: observed && hasSmape ? 100 * smapeSum / observed : null,
       pinball: observed ? pinballSum / observed : null,
       intervalCoverage: observed ? hits / observed : null,
       runCoverage: expected ? observed / expected : null,
       observations: observed,
     }
-  }).sort((a, b) => (a.relativeMae ?? Infinity) - (b.relativeMae ?? Infinity) || a.id.localeCompare(b.id))
+  }).sort((a, b) => (b.elo ?? -Infinity) - (a.elo ?? -Infinity)
+    || (a.relativeMae ?? Infinity) - (b.relativeMae ?? Infinity) || a.id.localeCompare(b.id))
     .map((row, index) => ({ ...row, rank: index + 1 }))
 }
 

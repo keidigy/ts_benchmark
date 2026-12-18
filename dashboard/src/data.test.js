@@ -23,3 +23,24 @@ test('relative MAE pools errors within each series before averaging across serie
   assert.equal(scores[0].mae, 1)
   assert.equal(scores[0].runCoverage, 1)
 })
+
+test('Elo uses daily wins while RMSE and sMAPE use selected-period errors', () => {
+  const summary = {
+    baseline: 'naive', models: [{ id: 'naive' }, { id: 'model' }],
+    series: [{
+      dates: ['2025-01-01', '2025-01-02', '2025-01-03'], expected: [1, 1, 1],
+      models: {
+        naive: { absSum: [2, 2, 2], squaredSum: [4, 4, 4], smapeSum: [0.2, 0.2, 0.2], pinballSum: [0, 0, 0], intervalHits: [0, 0, 0], n: [1, 1, 1] },
+        model: { absSum: [1, 1, 100], squaredSum: [1, 1, 10000], smapeSum: [0.1, 0.1, 1.5], pinballSum: [0, 0, 0], intervalHits: [0, 0, 0], n: [1, 1, 1] },
+      },
+    }],
+  }
+  const [winner, baseline] = scoreModels(summary, 0, 2)
+  assert.equal(winner.id, 'model')
+  assert.ok(winner.elo > baseline.elo)
+  assert.ok(winner.relativeMae > baseline.relativeMae)
+  assert.ok(Math.abs(winner.rmse - Math.sqrt(10002 / 3)) < 1e-10)
+  assert.ok(Math.abs(winner.relativeRmse - Math.sqrt(10002 / 3) / 2) < 1e-10)
+  assert.ok(Math.abs(winner.smape - 100 * 1.7 / 3) < 1e-10)
+  assert.ok(Math.abs(winner.relativeSmape - 1.7 / 0.6) < 1e-10)
+})

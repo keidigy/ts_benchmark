@@ -12,3 +12,7 @@
 .dual-range-thumb[data-thumb="end"]{z-index:3}
 .dual-range-thumb:focus-visible{outline:3px solid #85d0ad;outline-offset:2px}
 .forecast-svg{cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}
+.summary-strip.compact{grid-template-columns:1fr 1.35fr}
+.summary-strip.compact .summary-item{border-bottom:0}
+.table-scroll table{min-width:1540px}
+@media(max-width:520px){.summary-strip.compact{grid-template-columns:1fr}.summary-strip.compact .summary-item:first-child{border-right:0;border-bottom:1px solid #edf0ef}}

@@ -16,7 +16,7 @@ from urllib.parse import unquote, urlsplit
 import pandas as pd
 
 from engine.specs import DatasetSpec, canonical_hash, load_json
-from tools.export_dashboard import ROOT, export
+from tools.export_dashboard import EXPORT_VERSION, ROOT, export
 
 DATASET_ID = re.compile(r"^[a-z0-9_]+$")
 MONTH = re.compile(r"^\d{4}-\d{2}$")
@@ -70,7 +70,7 @@ class DashboardData:
         if not found:
             return None
         ds, run_dir, manifest = found
-        cache_key = canonical_hash([manifest["dataset_spec_hash"], manifest["data_sha256"],
+        cache_key = canonical_hash([EXPORT_VERSION, manifest["dataset_spec_hash"], manifest["data_sha256"],
                                     str(run_dir.resolve())])[:16]
         cache_root = self.root / "runs/dashboard_cache" / cache_key
         target = cache_root / "data" / dataset_id / Path(*parts)
