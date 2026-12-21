@@ -11,7 +11,8 @@ const pad = { left: 62, right: 22, top: 23, bottom: 36 }
 const metricHelp = {
   rank: { title: '순위', description: '선택한 테스트 기간의 Elo 점수가 높은 순서입니다.', formula: '순위 = Elo 내림차순 (동점이면 상대 MAE 오름차순)' },
   model: { title: '모델', description: '예측을 생성한 모델과 모델 계열입니다.', formula: '파운데이션 / 머신러닝 / 기준 모델' },
-  covariates: { title: '공변량', description: '예측 시점에 사용한 외생변수의 포함 여부입니다.', formula: '사용 = 공변량 사용 버전' },
+  covariates: { title: '공변량', description: '예측 시점까지의 이력과 예측 구간의 사전 발행 예보값을 사용하는 버전인지 표시합니다. EPF에서는 미래 가격 실측값을 입력하지 않습니다.', formula: '사용 = 사전 발행된 미래 수요·발전 예보 공변량 사용', note: 'EPF 배포 파일에는 예보별 발행 시각이 없어 실제 예측 시점에 값이 확보됐는지는 검증할 수 없습니다.' },
+  parameterCount: { title: '파라미터 수', description: '파운데이션 모델의 로컬 safetensors 가중치 파일에 저장된 텐서 원소 수입니다. 같은 모델의 공변량 사용·미사용 버전은 가중치를 공유합니다.', formula: '파라미터 수 = Σ(각 가중치 텐서의 shape 차원 크기 곱)', note: '화면에는 백만(M) 단위로 반올림하며, 값이 없으면 —로 표시합니다. 머신러닝 모델은 표시하지 않습니다.' },
   elo: { title: 'Elo', description: '각 시계열·날짜에서 완전한 예측을 한 모델을 일별 MAE·RMSE·sMAPE로 각각 순위 매깁니다. 세 순위의 가중 평균이 낮은 모델이 쌍별 대결에서 이깁니다.', formula: `일별 종합 순위 = MAE 순위 × ${ELO_METRIC_WEIGHTS.mae * 100}% + RMSE 순위 × ${ELO_METRIC_WEIGHTS.rmse * 100}% + sMAPE 순위 × ${ELO_METRIC_WEIGHTS.smape * 100}%; Elo = 1000 + 400 × log₁₀(Bradley–Terry 강도 / 강도의 기하평균)`, note: '동률은 순위와 승점을 반씩 나눕니다. 점수가 무한대로 치우치지 않도록 평균 상대와 가상 무승부 1회를 더합니다.' },
   mae: { title: 'MAE · 평균 절대오차', description: '전체 유효 예측의 평균 오차 크기입니다. 낮을수록 좋습니다.', formula: 'MAE = Σ|실측값 − 예측 중앙값(p50)| / 유효 예측 수' },
   relativeMae: { title: '상대 MAE', description: '각 시계열의 MAE를 SeasonalNaive와 비교한 뒤 시계열 간 평균을 냅니다. 1보다 작으면 기준 모델보다 좋습니다.', formula: '상대 MAE = 시계열별 (모델 절대오차 합 / 기준 절대오차 합)의 평균' },
@@ -41,6 +42,10 @@ function modelColor(modelId, models) {
   const base = modelId.replace(/_cov$/, '')
   const bases = [...new Set(models.map((model) => model.id.replace(/_cov$/, '')))]
   return COLORS[bases.indexOf(base) % COLORS.length]
+}
+
+function formatParameterCount(value) {
+  return value == null ? '—' : `${(value / 1_000_000).toFixed(1)}M`
 }
 
 function sampleIndices(values, limit = 850) {
@@ -155,13 +160,14 @@ function Leaderboard({ scores, summary, mode, selectedModel, onSelect, familyFil
     <div className="section-heading table-heading"><div><h2>{mode === 'dataset' ? '모델 리더보드' : '모델 순위 비교'}</h2><p>일별 MAE·RMSE·sMAPE 가중 순위 대결로 계산한 Elo · 높을수록 상위</p></div><span className="count-pill">{visible.length} / {scores.length} 모델</span></div>
     <div className="table-toolbar"><div className="segmented small">{['전체', 'FM', 'ML', 'Naive'].map((family) => <button key={family} className={familyFilter === family ? 'active' : ''} onClick={() => setFamilyFilter(family)}>{familyLabel[family] || family}</button>)}</div><label className="search-box"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="모델 검색" /></label></div>
     <div className="table-scroll"><table><thead><tr>
-      <MetricHeader name="rank" label="순위" /><MetricHeader name="model" label="모델" /><MetricHeader name="covariates" label="공변량" /><MetricHeader name="elo" label="Elo ↑" /><MetricHeader name="mae" label="MAE" /><MetricHeader name="relativeMae" label="상대 MAE" /><MetricHeader name="rmse" label="RMSE" /><MetricHeader name="relativeRmse" label="상대 RMSE" /><MetricHeader name="smape" label="sMAPE" /><MetricHeader name="relativeSmape" label="상대 sMAPE" /><MetricHeader name="improvement" label="기준 대비 개선" /><MetricHeader name="pinball" label="핀볼 손실" /><MetricHeader name="interval" label="80% 구간" /><MetricHeader name="coverage" label="실행률" />
+      <MetricHeader name="rank" label="순위" /><MetricHeader name="model" label="모델" /><MetricHeader name="covariates" label="공변량" /><MetricHeader name="parameterCount" label="파라미터 수" /><MetricHeader name="elo" label="Elo ↑" /><MetricHeader name="mae" label="MAE" /><MetricHeader name="relativeMae" label="상대 MAE" /><MetricHeader name="rmse" label="RMSE" /><MetricHeader name="relativeRmse" label="상대 RMSE" /><MetricHeader name="smape" label="sMAPE" /><MetricHeader name="relativeSmape" label="상대 sMAPE" /><MetricHeader name="improvement" label="기준 대비 개선" /><MetricHeader name="pinball" label="핀볼 손실" /><MetricHeader name="interval" label="80% 구간" /><MetricHeader name="coverage" label="실행률" />
     </tr></thead><tbody>{visible.map((row) => {
       const improvement = row.relativeMae == null ? null : (1 - row.relativeMae) * 100
       return <tr key={row.id} className={mode === 'model' && row.id === selectedModel ? 'selected-row' : ''} onClick={() => onSelect(row.id)} tabIndex="0" onKeyDown={(event) => { if (event.key === 'Enter') onSelect(row.id) }}>
         <td><span className={row.rank <= 3 ? 'rank top-rank' : 'rank'}>{String(row.rank).padStart(2, '0')}</span></td>
         <td><div className="model-cell"><span className="model-dot" style={{ background: modelColor(row.id, summary.models) }} /><div><strong>{row.label}</strong><small>{familyLabel[row.family]}</small></div></div></td>
         <td><span className={`covariate-badge ${row.covariates ? 'uses-covariates' : 'no-covariates'}`}>{row.covariates ? '사용' : '미사용'}</span></td>
+        <td title={row.parameterCount == null ? undefined : `${row.parameterCount.toLocaleString('ko-KR')}개`}>{row.family === 'FM' ? formatParameterCount(row.parameterCount) : '—'}</td>
         <td><strong className="score-number">{formatNumber(row.elo, 0)}</strong></td>
         <td>{formatNumber(row.mae)}</td><td>{row.relativeMae == null ? '—' : `${formatNumber(row.relativeMae, 3)}×`}</td>
         <td>{formatNumber(row.rmse)}</td><td>{row.relativeRmse == null ? '—' : `${formatNumber(row.relativeRmse, 3)}×`}</td>
@@ -305,7 +311,7 @@ export default function App() {
     if (start >= 0 && end >= start) setRange([start, end])
   }
   function downloadCsv() {
-    const rows = [['rank', 'model_id', 'family', 'covariates', 'elo', 'mae', 'relative_mae', 'rmse', 'relative_rmse', 'smape_percent', 'relative_smape', 'mean_pinball', 'interval_coverage', 'run_coverage'], ...scores.map((row) => [row.rank, row.id, row.family, row.covariates, row.elo, row.mae, row.relativeMae, row.rmse, row.relativeRmse, row.smape, row.relativeSmape, row.pinball, row.intervalCoverage, row.runCoverage])]
+    const rows = [['rank', 'model_id', 'family', 'covariates', 'parameter_count', 'elo', 'mae', 'relative_mae', 'rmse', 'relative_rmse', 'smape_percent', 'relative_smape', 'mean_pinball', 'interval_coverage', 'run_coverage'], ...scores.map((row) => [row.rank, row.id, row.family, row.covariates, row.parameterCount, row.elo, row.mae, row.relativeMae, row.rmse, row.relativeRmse, row.smape, row.relativeSmape, row.pinball, row.intervalCoverage, row.runCoverage])]
     const blob = new Blob([rows.map((row) => row.join(',')).join('\n')], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a'); link.href = url; link.download = `${datasetId}_${startDate}_${endDate}_leaderboard.csv`; link.click(); URL.revokeObjectURL(url)

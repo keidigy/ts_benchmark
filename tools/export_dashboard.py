@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import struct
 from pathlib import Path
 
 import numpy as np
@@ -13,7 +15,7 @@ from engine.specs import DatasetSpec, canonical_hash, load_json
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = "ag_seasonal_naive"
-EXPORT_VERSION = 2
+EXPORT_VERSION = 3
 
 
 def write_json(path: Path, value: object) -> None:
@@ -35,6 +37,42 @@ def model_label(model_id: str) -> str:
     }
     bare = model_id.removeprefix("hf_").removeprefix("ag_").removesuffix("_cov")
     return names.get(bare, bare.replace("_", " ").title()) + (" + cov" if model_id.endswith("_cov") else "")
+
+
+def safetensors_parameter_count(local_dir: Path) -> int | None:
+    """Count stored FM weight elements from safetensors headers without loading tensors."""
+    files = sorted(local_dir.glob("*.safetensors"))
+    if not files:
+        return None
+    total = 0
+    for path in files:
+        with path.open("rb") as file:
+            header_size = struct.unpack("<Q", file.read(8))[0]
+            if header_size > 64 * 1024 * 1024:
+                raise ValueError(f"safetensors 헤더가 너무 큼: {path}")
+            header = json.loads(file.read(header_size))
+        total += sum(math.prod(tensor["shape"]) for name, tensor in header.items()
+                     if name != "__metadata__")
+    return total
+
+
+def model_parameter_count(model_id: str, record: dict, cache: dict[str, int | None]) -> int | None:
+    if not model_id.startswith("hf_"):
+        return None
+    config_path = ROOT / "configs/models" / f"{model_id}.json"
+    if not config_path.is_file():
+        return None
+    spec = load_json(config_path)
+    if canonical_hash(spec) != record.get("spec_hash"):
+        return None
+    relative_dir = spec.get("artifact", {}).get("local_dir")
+    if not relative_dir:
+        return None
+    local_dir = ROOT / relative_dir
+    key = str(local_dir)
+    if key not in cache:
+        cache[key] = safetensors_parameter_count(local_dir)
+    return cache[key]
 
 
 def export(dataset_path: Path, run_dir: Path, public_dir: Path) -> Path:
@@ -64,13 +102,15 @@ def export(dataset_path: Path, run_dir: Path, public_dir: Path) -> Path:
     fc["interval_hit"] = ((fc["actual"] >= fc[lo]) & (fc["actual"] <= fc[hi])).astype(int)
 
     models = []
+    parameter_cache: dict[str, int | None] = {}
     for model_id in sorted(manifest["models"]):
         record = manifest["models"][model_id]
         if record["status"] != "completed":
             raise ValueError(f"완료되지 않은 모델: {model_id}")
         models.append({"id": model_id, "label": model_label(model_id),
                        "family": "FM" if model_id.startswith("hf_") else ("Naive" if model_id == BASELINE else "ML"),
-                       "covariates": model_id.endswith("_cov"), "version": record.get("version", "")})
+                       "covariates": model_id.endswith("_cov"), "version": record.get("version", ""),
+                       "parameterCount": model_parameter_count(model_id, record, parameter_cache)})
 
     daily = fc.groupby(["series_key", "date", "model_id"], sort=True).agg(
         absSum=("abs_error", "sum"), squaredSum=("squared_error", "sum"),

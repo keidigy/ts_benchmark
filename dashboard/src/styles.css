@@ -14,7 +14,7 @@
 .forecast-svg{cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}
 .summary-strip.compact{grid-template-columns:1fr 1.35fr}
 .summary-strip.compact .summary-item{border-bottom:0}
-.table-scroll table{min-width:1540px}
+.table-scroll table{min-width:1670px}
 @media(max-width:520px){.summary-strip.compact{grid-template-columns:1fr}.summary-strip.compact .summary-item:first-child{border-right:0;border-bottom:1px solid #edf0ef}}
 .metric-heading{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:inherit;font:inherit;font-weight:inherit;letter-spacing:inherit;padding:0;white-space:nowrap;text-align:left;cursor:help}
 .metric-heading span{color:#9db9b1;font-size:11px;font-weight:600}
