@@ -30,3 +30,13 @@ Moirai-2의 `uni2ts==2.0.0`은 PyTorch `<2.5`를 요구하여 다른 FM과 분�
 이 환경에서는 FM 설정 15개 전부를 **실제 로컬 가중치**로 샘플 데이터의 첫 예측 시점·시계열에서 추론해 14개 예측 행과 `p10,p50,p90`을 확인했다. 전체 실행 결과와 진행 상태는 `runs/full38/`의 실행 폴더를 확인한다.
 
 가중치를 다시 받을 때는 `.venv-fm/bin/python tools/fetch_hf_model.py --repo <모델 JSON의 repo_id> --revision <고정 커밋> --out . --model-spec configs/models/<기본형>.json`을 사용한다. 이 명령이 기본형과 `_cov`형의 해시를 함께 갱신한다. 가중치 제공자의 사용 조건은 모델 JSON과 모델 카드에서 확인한다.
+
+## Chronos-3 mini → small 교체
+
+현재 38개 등록 모델에는 `hf_chronos3_small`과 `hf_chronos3_small_cov`가 들어간다. 두 설정은 `amazon/chronos-3-small`의 고정 커밋 가중치(155,645,134개 저장 원소)를 공유한다. 이전 mini 설정은 `configs/archive/models/`에 보관해 과거 결과의 출처를 유지한다. 이전 ML·나머지 FM의 같은 데이터·같은 예측 원점 결과를 재사용해 다섯 EPF 지역만 갱신하려면 다음을 실행한다.
+
+```bash
+.venv-ml/bin/python -m tools.refresh_chronos3_small
+```
+
+도구는 small 두 버전을 전체 test 원점에서 추론하고 이전 mini 두 모델을 병합에서 제외한다. 데이터 해시와 원점 목록이 다르면 병합하지 않는다. 개별 지역은 `--datasets epf_be`처럼 지정한다. 진행 로그는 `runs/chronos3_small/<실행 시각>/<데이터셋>/`에 남고 완료 결과는 새 `runs/full38/<데이터셋>_<실행 시각>/combined/`에 저장된다.

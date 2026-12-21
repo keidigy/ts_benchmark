@@ -16,7 +16,7 @@
 | `ag_dlinear`, `ag_simple_feed_forward` | AutoGluon DLinear, SimpleFeedForward | 없음 | 없음 |
 | `ag_ets`, `ag_auto_arima`, `ag_auto_ets`, `ag_theta` | AutoGluon 통계 모델 | 없음 | 없음 |
 | `hf_chronos2` | Chronos-2 | `_cov` | 미래 확정, 과거 전용 |
-| `hf_chronos3_mini` | Chronos-3 mini | `_cov` | 미래 확정, 과거 전용 |
+| `hf_chronos3_small` | Chronos-3 small | `_cov` | 미래 확정, 과거 전용 |
 | `hf_tirex2` | TiRex-2 | `_cov` | 미래 확정, 과거 전용 |
 | `hf_t0_gamma` | t0-gamma | `_cov` | 미래 확정, 과거 전용 |
 | `hf_timestral_209m` | Timestral-209M | `_cov` | 미래 확정, 과거 전용 |

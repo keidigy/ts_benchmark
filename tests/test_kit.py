@@ -184,7 +184,7 @@ def test_ml_and_zero_shot_fm(ws: Path):
     except SpecError:
         pass
 
-    spec_p = ws / "configs/models/hf_chronos3_mini.json"
+    spec_p = ws / "configs/models/hf_chronos3_small.json"
     spec = json.loads(spec_p.read_text("utf-8"))
     folder = ws / spec["artifact"]["local_dir"]
     folder.mkdir(parents=True)
@@ -195,11 +195,11 @@ def test_ml_and_zero_shot_fm(ws: Path):
     spec_p.write_text(json.dumps(spec), "utf-8")
     job = {"spec_version": "1.0", "job_id": "chronos3_predict", "mode": "predict",
            "dataset": "configs/datasets/sample_daily_demand.json", "model_registry_dir": "configs/models",
-           "models": ["hf_chronos3_mini"], "allowed_status": ["candidate"]}
+           "models": ["hf_chronos3_small"], "allowed_status": ["candidate"]}
     (ws / "configs/jobs/chronos3_predict.json").write_text(json.dumps(job), "utf-8")
     result = run("configs/jobs/chronos3_predict.json", str(ws))
     manifest = json.loads((result / "manifest.json").read_text("utf-8"))
-    assert manifest["status"] == "published" and manifest["published_model"] == "hf_chronos3_mini", manifest
+    assert manifest["status"] == "published" and manifest["published_model"] == "hf_chronos3_small", manifest
     assert len(pd.read_csv(result / "forecasts.csv")) > 0
     print("✓ RecursiveTabular 학습 및 HF Chronos-3 제로샷 추론 계약")
 

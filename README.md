@@ -41,7 +41,7 @@ Python 환경에 `pandas`, `numpy`가 준비되어 있다면 `python -m tests.te
 - [상세 구현 계획](docs/IMPLEMENTATION_PLAN.md)
 - [기존 프레임워크 명세](docs/reference/legacy_framework_spec.md) — 첨부 문서의 보관본이며 현재 구현 지침으로 자동 적용하지 않습니다.
 - [Chronos-3 공식 저장소](https://github.com/amazon-science/chronos-forecasting)
-- [Chronos-3 mini 모델 카드](https://huggingface.co/amazon/chronos-3-mini)
+- [Chronos-3 small 모델 카드](https://huggingface.co/amazon/chronos-3-small)
 
 ---
 

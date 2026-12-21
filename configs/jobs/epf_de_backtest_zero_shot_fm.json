@@ -11,8 +11,8 @@
   "job_id": "epf_de_backtest_zero_shot_fm",
   "mode": "backtest",
   "models": [
-    "hf_chronos3_mini",
-    "hf_chronos3_mini_cov",
+    "hf_chronos3_small",
+    "hf_chronos3_small_cov",
     "hf_chronos2",
     "hf_chronos2_cov",
     "hf_tirex2",

@@ -1,0 +1,50 @@
+{
+  "spec_version": "1.0",
+  "model_id": "hf_chronos3_small",
+  "version": "1.0.0",
+  "status": "candidate",
+  "family": "foundation",
+  "backend": "huggingface",
+  "adapter": "engine.adapters.hf_chronos3:Chronos3Adapter",
+  "requires_training": false,
+  "description": "Hugging Face Chronos-3 small 로컬 가중치 제로샷 예측 (공변량 미사용)",
+  "capabilities": {
+    "known_future_covariates": false,
+    "past_covariates": false,
+    "static_features": false,
+    "multivariate_targets": true,
+    "probabilistic": true,
+    "max_context_steps": 32768,
+    "max_horizon": null
+  },
+  "runtime": {
+    "device": "cpu",
+    "random_seed": 123,
+    "python_packages": {
+      "chronos-forecasting": "==3.0.0"
+    }
+  },
+  "train": null,
+  "predict": {
+    "multivariate": false,
+    "max_context_steps": 2048,
+    "extra_kwargs": {}
+  },
+  "artifact": {
+    "source": "huggingface_hub",
+    "repo_id": "amazon/chronos-3-small",
+    "revision": "970fce788f2d59b637d65c748afc6e6ee580a14c",
+    "license": "apache-2.0",
+    "local_dir": "model_store/hf/amazon__chronos-3-small/970fce788f2d59b637d65c748afc6e6ee580a14c",
+    "files": [
+      {
+        "path": "config.json",
+        "sha256": "a250272645e33769f07cd73f9c4abd369c95abad4f6dc07f1481bf0f6ea8dd5b"
+      },
+      {
+        "path": "model.safetensors",
+        "sha256": "db823149c223b1c164acac77a93ad1878589a5ba95d89d74ca56c6f2e97dd6d4"
+      }
+    ]
+  }
+}

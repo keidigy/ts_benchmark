@@ -158,16 +158,16 @@
   ],
   "fm_models": [
     {
-      "model_id": "hf_chronos3_mini",
-      "repo_id": "amazon/chronos-3-mini",
+      "model_id": "hf_chronos3_small",
+      "repo_id": "amazon/chronos-3-small",
       "backend": "huggingface",
       "zero_shot": true,
       "enabled": true,
       "covariates": false
     },
     {
-      "model_id": "hf_chronos3_mini_cov",
-      "repo_id": "amazon/chronos-3-mini",
+      "model_id": "hf_chronos3_small_cov",
+      "repo_id": "amazon/chronos-3-small",
       "backend": "huggingface",
       "zero_shot": true,
       "enabled": true,

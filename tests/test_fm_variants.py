@@ -32,7 +32,7 @@ class TestVariants(unittest.TestCase):
     def test_registry_pairs_and_covariates(self):
         paired = ['ag_direct_tabular', 'ag_recursive_tabular', 'ag_deepar', 'ag_tft',
                   'ag_per_step_tabular', 'ag_patch_tst', 'ag_tide', 'ag_wavenet',
-                  'hf_chronos2', 'hf_chronos3_mini', 'hf_tirex2', 'hf_t0_gamma',
+                  'hf_chronos2', 'hf_chronos3_small', 'hf_tirex2', 'hf_t0_gamma',
                   'hf_timestral_209m', 'hf_timesfm3', 'hf_toto2']
         for mid in paired:
             plain, cov = REG[mid], REG[mid + '_cov']

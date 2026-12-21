@@ -13,7 +13,7 @@ AutoGluon은 일부 점 예측 모델의 분위수를 잔차 기반 가정 등�
 
 ## 실행 예시
 
-저장소 루트에서 패키지를 설치한 Python 환경으로 실행한다. **AutoGluon 1.6.1은 `chronos-forecasting>=2.3.1,<2.4`에 의존하지만 Chronos-3는 `chronos-forecasting==3.0.0`을 요구한다.** 따라서 ML과 FM은 다른 Python 환경에서 실행하고 `engine.merge_runs`로 합친다. 현재 로컬에는 `.venv-ml`(AutoGluon 1.6.1)과 `.venv-fm`(Chronos 3.0.0)을 설치했다. [AutoGluon 의존성](https://pypi.org/project/autogluon.timeseries/1.6.1/)과 [Chronos-3 사용법](https://huggingface.co/amazon/chronos-3-mini)을 참고한다.
+저장소 루트에서 패키지를 설치한 Python 환경으로 실행한다. **AutoGluon 1.6.1은 `chronos-forecasting>=2.3.1,<2.4`에 의존하지만 Chronos-3는 `chronos-forecasting==3.0.0`을 요구한다.** 따라서 ML과 FM은 다른 Python 환경에서 실행하고 `engine.merge_runs`로 합친다. 현재 로컬에는 `.venv-ml`(AutoGluon 1.6.1)과 `.venv-fm`(Chronos 3.0.0)을 설치했다. [AutoGluon 의존성](https://pypi.org/project/autogluon.timeseries/1.6.1/)과 [Chronos-3 사용법](https://huggingface.co/amazon/chronos-3-small)을 참고한다.
 
 다른 환경에서 설치하려면 Python 3.13과 `uv`를 준비한 뒤 다음처럼 나눈다.
 
@@ -29,7 +29,7 @@ FM 8종의 고정 커밋 가중치와 SHA-256을 로컬에 반입했다. Moirai-
 새 체크아웃에는 가중치 파일이 포함되지 않는다. 모델 JSON에 등록된 리비전과 해시가 있으면 `engine.run_job` 또는 `tools.run_all_models --run`의 첫 실행이 누락 파일을 자동으로 받는다. 새로운 리비전을 반입하여 모델 JSON의 해시도 갱신하려면 다음 수동 명령을 사용한다.
 
 ```bash
-.venv-fm/bin/python tools/fetch_hf_model.py --repo amazon/chronos-3-mini --revision 5cb6b99d5bc3d8c2817dd54045e683835aba4746 --out . --model-spec configs/models/hf_chronos3_mini.json
+.venv-fm/bin/python tools/fetch_hf_model.py --repo amazon/chronos-3-small --revision 970fce788f2d59b637d65c748afc6e6ee580a14c --out . --model-spec configs/models/hf_chronos3_small.json
 ```
 
 ```bash

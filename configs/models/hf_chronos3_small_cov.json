@@ -1,12 +1,13 @@
 {
   "spec_version": "1.0",
-  "model_id": "hf_chronos3_mini",
+  "model_id": "hf_chronos3_small_cov",
   "version": "1.0.0",
   "status": "candidate",
   "family": "foundation",
   "backend": "huggingface",
   "adapter": "engine.adapters.hf_chronos3:Chronos3Adapter",
   "requires_training": false,
+  "description": "Hugging Face Chronos-3 small 로컬 가중치 제로샷 예측 (공변량 사용)",
   "capabilities": {
     "known_future_covariates": true,
     "past_covariates": true,
@@ -18,9 +19,9 @@
   },
   "runtime": {
     "device": "cpu",
+    "random_seed": 123,
     "python_packages": {
-      "chronos-forecasting": "==<validated-version>",
-      "torch": "==<validated-version>"
+      "chronos-forecasting": "==3.0.0"
     }
   },
   "train": null,
@@ -31,12 +32,19 @@
   },
   "artifact": {
     "source": "huggingface_hub",
-    "repo_id": "amazon/chronos-3-mini",
-    "revision": "<40-character-commit-sha>",
-    "local_dir": "model_store/hf/amazon__chronos-3-mini/<40-character-commit-sha>",
+    "repo_id": "amazon/chronos-3-small",
+    "revision": "970fce788f2d59b637d65c748afc6e6ee580a14c",
+    "license": "apache-2.0",
+    "local_dir": "model_store/hf/amazon__chronos-3-small/970fce788f2d59b637d65c748afc6e6ee580a14c",
     "files": [
-      { "path": "config.json", "sha256": "<sha256-after-import>" },
-      { "path": "model.safetensors", "sha256": "<sha256-after-import>" }
+      {
+        "path": "config.json",
+        "sha256": "a250272645e33769f07cd73f9c4abd369c95abad4f6dc07f1481bf0f6ea8dd5b"
+      },
+      {
+        "path": "model.safetensors",
+        "sha256": "db823149c223b1c164acac77a93ad1878589a5ba95d89d74ca56c6f2e97dd6d4"
+      }
     ]
   }
 }

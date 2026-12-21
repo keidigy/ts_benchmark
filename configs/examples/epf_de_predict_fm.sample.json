@@ -4,7 +4,7 @@
   "mode": "predict",
   "dataset": "configs/datasets/epf_de.json",
   "model_registry_dir": "configs/models",
-  "models": ["hf_chronos3_mini"],
+  "models": ["hf_chronos3_small"],
   "fallback_models": ["hf_chronos2"],
   "allowed_status": ["candidate"],
   "output_dir": "runs",

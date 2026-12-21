@@ -10,8 +10,8 @@
     "ag_direct_tabular_cov",
     "ag_recursive_tabular",
     "ag_recursive_tabular_cov",
-    "hf_chronos3_mini",
-    "hf_chronos3_mini_cov"
+    "hf_chronos3_small",
+    "hf_chronos3_small_cov"
   ],
   "baseline_model": "ag_seasonal_naive",
   "allowed_status": [

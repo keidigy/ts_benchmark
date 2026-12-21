@@ -25,7 +25,7 @@ def write_json(path: Path, value: object) -> None:
 
 def model_label(model_id: str) -> str:
     names = {
-        "chronos2": "Chronos-2", "chronos3_mini": "Chronos-3 mini",
+        "chronos2": "Chronos-2", "chronos3_mini": "Chronos-3 mini", "chronos3_small": "Chronos-3 small",
         "t0_gamma": "t0-gamma", "timesfm3": "TimesFM 3", "timestral_209m": "Timestral 209M",
         "tirex2": "TiRex-2", "toto2": "Toto-2", "moirai2": "Moirai-2",
         "auto_arima": "AutoARIMA", "auto_ets": "AutoETS", "deepar": "DeepAR",
@@ -60,6 +60,8 @@ def model_parameter_count(model_id: str, record: dict, cache: dict[str, int | No
     if not model_id.startswith("hf_"):
         return None
     config_path = ROOT / "configs/models" / f"{model_id}.json"
+    if not config_path.is_file():
+        config_path = ROOT / "configs/archive/models" / f"{model_id}.json"
     if not config_path.is_file():
         return None
     spec = load_json(config_path)

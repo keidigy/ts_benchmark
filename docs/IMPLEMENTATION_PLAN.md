@@ -144,3 +144,7 @@ Hugging Face 제로샷 후보에 TiRex-2, t0-gamma, Timestral-209M, TimesFM-3, T
 AutoGluon 학습형 모델에 PerStepTabular, PatchTST, TiDE, WaveNet, DLinear, SimpleFeedForward를 추가했다. 통계 비교군 ETS, AutoARIMA, AutoETS, Theta도 등록했다. 공변량 직접 지원 모델 4종은 `_cov` 설정을 함께 만들었고 전체 비교 작업 예시는 38개 모델 설정을 참조한다.
 
 학습 입력·저장 산출물 검증은 `engine/training.py`, 공통 추론은 `engine/inference.py`로 분리했다. AutoGluon과 Chronos-3의 의존성 충돌로 별도 환경에서 실행한 예측은 `engine/merge_runs.py`로 병합한다. 실제 DirectTabular 학습·재로드와 Chronos-3 mini 제로샷 추론을 작은 합성 데이터에서 확인했다. [실행 방법](EXECUTION.md)을 따른다.
+
+## 현재 벤치마크 모델 교체
+
+Chronos-3 mini 일반형·공변량형을 같은 패키지와 어댑터를 사용하는 Chronos-3 small로 교체했다. 새 모델은 Hugging Face의 고정 커밋 가중치와 파일 SHA-256을 모델 JSON에 기록한다. 이전 mini 설정은 `configs/archive/models/`에 보관한다. 5개 EPF 데이터셋의 이전 36개 모델 결과는 데이터 해시와 예측 원점이 일치할 때만 재사용하며, small 두 버전의 test 전체 제로샷 추론을 새로 실행해 38개 결과를 다시 병합한다. [갱신 절차](FULL_38_SETUP.md)를 따른다.

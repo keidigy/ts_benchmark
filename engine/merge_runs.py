@@ -26,10 +26,11 @@ def _forecasts(run_dir: Path) -> pd.DataFrame:
 
 
 def merge(run_dirs: list[str | Path], dataset_path: str | Path, out_dir: str | Path,
-          baseline_model: str | None = None) -> Path:
+          baseline_model: str | None = None, exclude_models: set[str] | None = None) -> Path:
     if len(run_dirs) < 2:
         raise ValueError("합칠 백테스트 결과가 최소 2개 필요")
     ds = DatasetSpec(load_json(dataset_path))
+    excluded = exclude_models or set()
     manifests, frames, models = [], [], {}
     for path in map(Path, run_dirs):
         manifest = load_json(path / "manifest.json")
@@ -41,6 +42,7 @@ def merge(run_dirs: list[str | Path], dataset_path: str | Path, out_dir: str | P
                           or manifest.get("origins") != manifests[0].get("origins")):
             raise ValueError(f"{path}: 데이터 해시 또는 예측 시점 목록이 다름")
         frame = _forecasts(path)
+        frame = frame[~frame["model_id"].isin(excluded)].copy()
         predicted = set(frame["model_id"])
         unknown = predicted - set(manifest.get("models", {}))
         if unknown:
@@ -85,7 +87,8 @@ def merge(run_dirs: list[str | Path], dataset_path: str | Path, out_dir: str | P
     result = {"mode": "merged_backtest", "dataset_id": ds.dataset_id,
               "dataset_spec_hash": manifests[0]["dataset_spec_hash"],
               "data_sha256": manifests[0]["data_sha256"], "origins": manifests[0]["origins"],
-              "source_runs": [str(Path(p)) for p in run_dirs], "models": models,
+              "source_runs": [str(Path(p)) for p in run_dirs], "excluded_models": sorted(excluded),
+              "models": models,
               "baseline_model": baseline_model,
               "common_sample": {"models": compared, "rows_per_model": len(shared)},
               "metrics": overall.to_dict(orient="records"),
@@ -100,8 +103,9 @@ def main() -> None:
     ap.add_argument("--runs", nargs="+", required=True, help="합칠 백테스트 결과 디렉터리 2개 이상")
     ap.add_argument("--out", required=True, help="병합 결과 디렉터리")
     ap.add_argument("--baseline-model")
+    ap.add_argument("--exclude-models", nargs="*", default=[], help="이전 모델을 결과에서 제외하고 병합")
     args = ap.parse_args()
-    print(merge(args.runs, args.dataset, args.out, args.baseline_model))
+    print(merge(args.runs, args.dataset, args.out, args.baseline_model, set(args.exclude_models)))
 
 
 if __name__ == "__main__":
