@@ -10,7 +10,7 @@ export async function getJson(path) {
 export async function loadWindow(datasetId, summary, seriesKey, startDate, endDate) {
   const months = summary.months.filter((month) => month >= startDate.slice(0, 7) && month <= endDate.slice(0, 7))
   const payloads = await Promise.all(months.map((month) => {
-    const key = `${datasetId}/${month}`
+    const key = `${summary.runId || summary.dataset.datasetHash}/${datasetId}/${month}`
     if (!monthCache.has(key)) {
       const request = getJson(`/api/data/${datasetId}/months/${month}.json`).catch((error) => {
         monthCache.delete(key)
@@ -20,7 +20,8 @@ export async function loadWindow(datasetId, summary, seriesKey, startDate, endDa
     }
     return monthCache.get(key)
   }))
-  const result = { times: [], actual: [], predictions: Object.fromEntries(summary.models.map((m) => [m.id, []])) }
+  const result = { times: [], actual: [], predictions: Object.fromEntries(summary.models.map((m) => [m.id, []])),
+    bands: Object.fromEntries(summary.models.map((m) => [m.id, { p5: [], p33: [], p66: [], p95: [] }])) }
   for (const payload of payloads) {
     const chunk = payload.series[seriesKey]
     if (!chunk) continue
@@ -29,7 +30,11 @@ export async function loadWindow(datasetId, summary, seriesKey, startDate, endDa
       if (day < startDate || day > endDate) return
       result.times.push(timestamp)
       result.actual.push(chunk.actual[index])
-      for (const model of summary.models) result.predictions[model.id].push(chunk.predictions[model.id][index])
+      for (const model of summary.models) {
+        result.predictions[model.id].push(chunk.predictions[model.id][index])
+        for (const level of ['p5', 'p33', 'p66', 'p95'])
+          result.bands[model.id][level].push(chunk.bands?.[model.id]?.[level]?.[index] ?? null)
+      }
     })
   }
   return result
@@ -116,6 +121,7 @@ export function scoreModels(summary, startIndex, endIndex) {
     const maeRatios = [], rmseRatios = [], smapeRatios = []
     let absSum = 0, squaredSum = 0, smapeSum = 0, pinballSum = 0
     let hits = 0, observed = 0, expected = 0
+    let coverage33Hits = 0, coverage90Hits = 0, coverage33N = 0, coverage90N = 0
     for (const series of summary.series) {
       const first = series.dates.findIndex((date) => date >= startDate)
       if (first < 0 || series.dates[first] > endDate) continue
@@ -137,6 +143,8 @@ export function scoreModels(summary, startIndex, endIndex) {
       smapeSum += modelSmape || 0
       pinballSum += sum(stats.pinballSum)
       hits += sum(stats.intervalHits)
+      if (stats.coverage33Hits) { coverage33Hits += sum(stats.coverage33Hits); coverage33N += modelN }
+      if (stats.coverage90Hits) { coverage90Hits += sum(stats.coverage90Hits); coverage90N += modelN }
       observed += modelN
       expected += sum(series.expected)
     }
@@ -154,6 +162,10 @@ export function scoreModels(summary, startIndex, endIndex) {
       smape: observed && hasSmape ? 100 * smapeSum / observed : null,
       pinball: observed ? pinballSum / observed : null,
       intervalCoverage: observed ? hits / observed : null,
+      coverage33: coverage33N ? coverage33Hits / coverage33N : null,
+      coverage90: coverage90N ? coverage90Hits / coverage90N : null,
+      coverageDev33: coverage33N ? Math.abs(coverage33Hits / coverage33N - 0.33) : null,
+      coverageDev90: coverage90N ? Math.abs(coverage90Hits / coverage90N - 0.90) : null,
       runCoverage: expected ? observed / expected : null,
       observations: observed,
     }

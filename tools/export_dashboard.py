@@ -15,7 +15,8 @@ from engine.specs import DatasetSpec, canonical_hash, load_json
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = "ag_seasonal_naive"
-EXPORT_VERSION = 3
+EXPORT_VERSION = 4
+TRAINING_DATA = load_json(ROOT / "configs/fm_training_data.json")
 
 
 def write_json(path: Path, value: object) -> None:
@@ -77,6 +78,19 @@ def model_parameter_count(model_id: str, record: dict, cache: dict[str, int | No
     return cache[key]
 
 
+def fm_training_info(model_id: str) -> dict | None:
+    if not model_id.startswith("hf_"):
+        return None
+    config_path = ROOT / "configs/models" / f"{model_id}.json"
+    if not config_path.is_file():
+        config_path = ROOT / "configs/archive/models" / f"{model_id}.json"
+    if not config_path.is_file():
+        return None
+    repo_id = load_json(config_path).get("artifact", {}).get("repo_id")
+    return TRAINING_DATA.get(repo_id, {"through": None, "note": "학습 데이터의 마지막 시점이 확인되지 않았습니다.",
+                                       "source": f"https://huggingface.co/{repo_id}" if repo_id else None})
+
+
 def export(dataset_path: Path, run_dir: Path, public_dir: Path) -> Path:
     ds = DatasetSpec(load_json(dataset_path), dataset_path)
     manifest = load_json(run_dir / "manifest.json")
@@ -100,8 +114,15 @@ def export(dataset_path: Path, run_dir: Path, public_dir: Path) -> Path:
     fc["pinball"] = sum(np.maximum(q * (fc["actual"] - fc[f"p{int(q*100)}"]),
                                     (q - 1) * (fc["actual"] - fc[f"p{int(q*100)}"]))
                         for q in ds.quantile_levels) / len(ds.quantile_levels)
-    lo, hi = f"p{int(min(ds.quantile_levels)*100)}", f"p{int(max(ds.quantile_levels)*100)}"
+    lo, hi = ("p10", "p90") if {"p10", "p90"} <= set(fc.columns) else (
+        f"p{int(min(ds.quantile_levels)*100)}", f"p{int(max(ds.quantile_levels)*100)}")
     fc["interval_hit"] = ((fc["actual"] >= fc[lo]) & (fc["actual"] <= fc[hi])).astype(int)
+    available_bands = {name: {f"p{low}", f"p{high}"} <= set(fc.columns)
+                       for name, low, high in (("33", 33, 66), ("90", 5, 95))}
+    for name, low, high in (("33", 33, 66), ("90", 5, 95)):
+        if available_bands[name]:
+            fc[f"coverage{name}_hit"] = ((fc["actual"] >= fc[f"p{low}"])
+                                         & (fc["actual"] <= fc[f"p{high}"])).astype(int)
 
     models = []
     parameter_cache: dict[str, int | None] = {}
@@ -112,12 +133,18 @@ def export(dataset_path: Path, run_dir: Path, public_dir: Path) -> Path:
         models.append({"id": model_id, "label": model_label(model_id),
                        "family": "FM" if model_id.startswith("hf_") else ("Naive" if model_id == BASELINE else "ML"),
                        "covariates": model_id.endswith("_cov"), "version": record.get("version", ""),
-                       "parameterCount": model_parameter_count(model_id, record, parameter_cache)})
+                       "parameterCount": model_parameter_count(model_id, record, parameter_cache),
+                       "trainingData": fm_training_info(model_id),
+                       "quantileGeneration": record.get("quantile_generation", "unknown")})
 
-    daily = fc.groupby(["series_key", "date", "model_id"], sort=True).agg(
+    aggregates = dict(
         absSum=("abs_error", "sum"), squaredSum=("squared_error", "sum"),
         smapeSum=("smape", "sum"), pinballSum=("pinball", "sum"),
-        intervalHits=("interval_hit", "sum"), n=("abs_error", "count")).reset_index()
+        intervalHits=("interval_hit", "sum"), n=("abs_error", "count"))
+    for name in ("33", "90"):
+        if available_bands[name]:
+            aggregates[f"coverage{name}Hits"] = (f"coverage{name}_hit", "sum")
+    daily = fc.groupby(["series_key", "date", "model_id"], sort=True).agg(**aggregates).reset_index()
     actual_daily = fc[fc.model_id == BASELINE].groupby(["series_key", "date"], sort=True).agg(
         actualMean=("actual", "mean"), expected=("actual", "count")).reset_index()
     series = []
@@ -137,6 +164,9 @@ def export(dataset_path: Path, run_dir: Path, public_dir: Path) -> Path:
                 "intervalHits": rows.intervalHits.fillna(0).astype(int).tolist(),
                 "n": rows.n.fillna(0).astype(int).tolist(),
             }
+            for name in ("33", "90"):
+                if available_bands[name]:
+                    by_model[model["id"]][f"coverage{name}Hits"] = rows[f"coverage{name}Hits"].fillna(0).astype(int).tolist()
         series.append({"key": key, "itemId": item, "target": target, "dates": dates,
                        "actualMean": dates_frame.actualMean.round(3).tolist(),
                        "expected": dates_frame.expected.astype(int).tolist(), "models": by_model})
@@ -148,11 +178,15 @@ def export(dataset_path: Path, run_dir: Path, public_dir: Path) -> Path:
             actual = group[group.model_id == BASELINE].sort_values("target_time")
             times = actual.target_time.dt.strftime("%Y-%m-%dT%H:%M:%S").tolist()
             predictions = {}
+            bands = {}
             for model in models:
                 rows = group[group.model_id == model["id"]].set_index("target_time").reindex(actual.target_time)
                 predictions[model["id"]] = [None if pd.isna(v) else round(float(v), 3) for v in rows.p50]
+                if all(available_bands.values()):
+                    bands[model["id"]] = {name: [None if pd.isna(v) else round(float(v), 3) for v in rows[name]]
+                                          for name in ("p5", "p33", "p66", "p95")}
             chunks[key] = {"times": times, "actual": actual.actual.round(3).tolist(),
-                           "predictions": predictions}
+                           "predictions": predictions, "bands": bands}
         write_json(output / "months" / f"{month}.json", {"month": month, "series": chunks})
 
     summary = {
@@ -163,6 +197,8 @@ def export(dataset_path: Path, run_dir: Path, public_dir: Path) -> Path:
                     "dataHash": manifest["data_sha256"], "gateAligned": False,
                     "note": ds.raw.get("benchmark", {}).get("publication_note", "")},
         "baseline": BASELINE, "models": models, "series": series,
+        "availableBands": [name for name in ("33", "90") if available_bands[name]],
+        "runId": str(run_dir.resolve()),
         "months": sorted(fc.month.unique().tolist()),
     }
     write_json(output / "summary.json", summary)

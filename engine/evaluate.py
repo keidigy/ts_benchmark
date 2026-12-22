@@ -63,8 +63,11 @@ def score(fc: pd.DataFrame, ds: DatasetSpec, by: list[str]) -> pd.DataFrame:
         d = df["actual"] - df[qcol(q)]
         df[f"_pin{q}"] = np.maximum(q * d, (q - 1) * d)
         pin_cols.append(f"_pin{q}")
-    lo, hi = qcol(min(qs)), qcol(max(qs))
+    lo, hi = ("p10", "p90") if {0.1, 0.9} <= set(qs) else (qcol(min(qs)), qcol(max(qs)))
     df["_cover"] = (df["actual"] >= df[lo]) & (df["actual"] <= df[hi])
+    for name, low, high in (("33", 0.33, 0.66), ("90", 0.05, 0.95)):
+        if {low, high} <= set(qs):
+            df[f"_cover{name}"] = (df["actual"] >= df[qcol(low)]) & (df["actual"] <= df[qcol(high)])
     g = df.groupby(by)
     out = pd.DataFrame({
         "n": g.size(),
@@ -72,7 +75,11 @@ def score(fc: pd.DataFrame, ds: DatasetSpec, by: list[str]) -> pd.DataFrame:
         "mean_pinball": g[pin_cols].mean().mean(axis=1),
         "interval_coverage": g["_cover"].mean(),
     })
-    out["interval_nominal"] = round(max(qs) - min(qs), 6)
+    out["interval_nominal"] = round(float(hi[1:]) / 100 - float(lo[1:]) / 100, 6)
+    for name, nominal in (("33", 0.33), ("90", 0.90)):
+        if f"_cover{name}" in df:
+            out[f"coverage_{name}"] = g[f"_cover{name}"].mean()
+            out[f"coverage_dev_{name}"] = (out[f"coverage_{name}"] - nominal).abs()
     return out.reset_index()
 
 

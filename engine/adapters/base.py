@@ -3,7 +3,7 @@
 어댑터는 엔진이 잘라 준 Slice(컨텍스트·미래 공변량)만 받아 예측하고,
 아래 '표준 예측 형식'으로 돌려준다. 모델별 호출 방식 차이는 어댑터 안에서만 처리한다.
 
-표준 예측 형식 컬럼: item_id, target_name, target_time, mean, p10, p50, p90 ...
+표준 예측 형식 컬럼: item_id, target_name, target_time, mean, p5, p10, p33, p50, p66, p90, p95 ...
 """
 from __future__ import annotations
 

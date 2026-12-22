@@ -79,7 +79,14 @@ def _prepare_model(model: dict[str, Any], ds: DatasetSpec, base_dir: Path,
     info["unused_inputs"] = check_model_vs_dataset(model, ds)
     info["packages"], info["warnings"] = check_packages(model)
     info["artifact_verified"] = ensure_artifact(model, base_dir, auto_fetch_missing, model_registry_dir)
-    return adapter_class(model)(model, ds, base_dir), info
+    adapter = adapter_class(model)(model, ds, base_dir)
+    native = getattr(adapter, "native_quantiles", None)
+    if native and any(not any(abs(q - level) < 1e-8 for level in native) for q in ds.quantile_levels):
+        info["quantile_generation"] = "linear_projection_from_fixed_grid"
+        info["native_quantile_levels"] = list(native)
+    else:
+        info["quantile_generation"] = "model_output"
+    return adapter, info
 
 
 def run(job_path: str, base_dir: str = ".", force: bool = False,

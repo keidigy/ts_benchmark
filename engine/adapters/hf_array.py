@@ -13,6 +13,25 @@ from .base import ITEM, TS, ForecastAdapter, qcol
 DECILES = tuple(round(i / 10, 1) for i in range(1, 10))
 
 
+def project_quantile(values: np.ndarray, levels: tuple[float, ...], requested: float) -> np.ndarray:
+    """Project a fixed quantile grid onto a requested level without using actuals.
+
+    Interpolate within the grid and linearly extend its two outer segments at
+    the tails. Fixed-decile models cannot directly emit p05 or p95; callers
+    record this approximation in the model manifest.
+    """
+    if len(levels) < 2:
+        raise ValueError("분위수 투영에는 최소 두 개의 원래 분위수가 필요")
+    exact = next((index for index, level in enumerate(levels) if abs(level - requested) < 1e-8), None)
+    if exact is not None:
+        return values[..., exact]
+    right = int(np.searchsorted(levels, requested))
+    right = max(1, min(right, len(levels) - 1))
+    left = right - 1
+    fraction = (requested - levels[left]) / (levels[right] - levels[left])
+    return values[..., left] + fraction * (values[..., right] - values[..., left])
+
+
 def array(value) -> np.ndarray:
     """NumPy·PyTorch·MLX 결과를 CPU NumPy로 변환한다."""
     if hasattr(value, "detach"):
@@ -85,10 +104,7 @@ class ArrayFMAdapter(ForecastAdapter):
                                "target_time": sl.origin + (step + 1) * self.ds.offset}
                         values = {}
                         for q in self.ds.quantile_levels:
-                            matches = [i for i, native in enumerate(levels) if abs(native - q) < 1e-6]
-                            if not matches:
-                                raise ValueError(f"{self.spec['model_id']}: 지원하지 않는 분위수 {q}")
-                            values[q] = float(quantiles[vi, step, matches[0]])
+                            values[q] = float(project_quantile(quantiles[vi, step], levels, q))
                             row[qcol(q)] = values[q]
                         row["mean"] = float(point[vi, step]) if point is not None else values.get(0.5, float(np.median(quantiles[vi, step])))
                         rows.append(row)

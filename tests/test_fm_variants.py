@@ -147,8 +147,9 @@ class TestVariants(unittest.TestCase):
 
         a = adapter('hf_timestral_209m_cov', TimestralAdapter)
         a.model = types.SimpleNamespace(forecast=lambda *args, **kw: types.SimpleNamespace(
-            quantile=lambda q: np.ones((1, 1, h)), median=np.ones((1, 1, h))))
-        self.assertEqual(a.forecast_array(y, past, known)[0].shape, (1, h, 3))
+            quantile=lambda q: np.ones((1, 1, h)), median=np.ones((1, 1, h)),
+            quantile_levels=TimestralAdapter.native_quantiles))
+        self.assertEqual(a.forecast_array(y, past, known)[0].shape, (1, h, 21))
 
         a = adapter('hf_timesfm3_cov', TimesFM3Adapter)
         a.model = types.SimpleNamespace(predict_batch=lambda **kw: iter([

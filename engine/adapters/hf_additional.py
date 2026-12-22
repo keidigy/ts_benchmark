@@ -45,7 +45,7 @@ class T0GammaAdapter(ArrayFMAdapter):
 
 
 class TimestralAdapter(ArrayFMAdapter):
-    native_quantiles = None
+    native_quantiles = (0.01, *(round(i * 0.05, 2) for i in range(1, 20)), 0.99)
 
     def load(self, trained_dir=None):
         from timestral import TimestralForecaster
@@ -56,8 +56,9 @@ class TimestralAdapter(ArrayFMAdapter):
         result = self.model.forecast(targets[None], prediction_length=self.ds.horizon,
                                      past_covariates=None if past is None else past[None],
                                      known_covariates=None if known is None else known[None])
-        quantiles = np.stack([array(result.quantile(q))[0] for q in self.ds.quantile_levels], axis=-1)
-        return quantiles, array(result.median)[0], tuple(self.ds.quantile_levels)
+        levels = tuple(result.quantile_levels)
+        quantiles = np.stack([array(result.quantile(q))[0] for q in levels], axis=-1)
+        return quantiles, array(result.median)[0], levels
 
 
 class TimesFM3Adapter(ArrayFMAdapter):

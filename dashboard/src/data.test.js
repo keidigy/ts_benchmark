@@ -61,3 +61,23 @@ test('Elo game uses the weighted average of daily metric ranks', () => {
   assert.ok(winner.elo > other.elo)
   assert.ok(winner.mae > other.mae)
 })
+
+test('coverage deviations use selected dates and nominal interval widths', () => {
+  const summary = { baseline: 'naive', models: [{ id: 'naive' }], series: [{
+    dates: ['2025-01-01', '2025-01-02'], expected: [2, 2], models: {
+      naive: { absSum: [0, 0], squaredSum: [0, 0], smapeSum: [0, 0],
+        pinballSum: [0, 0], intervalHits: [2, 2], n: [2, 2],
+        coverage33Hits: [1, 0], coverage90Hits: [2, 1] },
+    },
+  }] }
+  const first = scoreModels(summary, 0, 0)[0]
+  assert.equal(first.coverage33, 0.5)
+  assert.ok(Math.abs(first.coverageDev33 - 0.17) < 1e-12)
+  assert.equal(first.coverage90, 1)
+  assert.ok(Math.abs(first.coverageDev90 - 0.1) < 1e-12)
+  const both = scoreModels(summary, 0, 1)[0]
+  assert.equal(both.coverage33, 0.25)
+  assert.ok(Math.abs(both.coverageDev33 - 0.08) < 1e-12)
+  assert.equal(both.coverage90, 0.75)
+  assert.ok(Math.abs(both.coverageDev90 - 0.15) < 1e-12)
+})

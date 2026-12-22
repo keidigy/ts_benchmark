@@ -25,3 +25,11 @@
 .metric-tooltip p{margin:0 0 9px}
 .metric-tooltip code{display:block;padding:8px 9px;border-radius:6px;background:#edf7f1;color:#244e45;font-family:inherit;font-size:11px;line-height:1.55;white-space:normal;overflow-wrap:anywhere}
 .metric-tooltip small{display:block;margin-top:9px;color:#748b8e;font-size:11px}
+.chart-controls{display:flex;align-items:center;justify-content:flex-end;gap:17px;flex-wrap:wrap}
+.band-select{display:flex;align-items:center;gap:7px;color:#799094;font-size:11px;font-weight:700;white-space:nowrap}
+.band-select select{border:1px solid #dce8e5;border-radius:7px;background:#fff;color:#315d56;padding:6px 9px;font-size:11px;font-weight:700}
+.band-select option:disabled{color:#a3b4b1}
+.training-source{color:#327f69;text-decoration:none;font-weight:700}
+.training-source:hover{text-decoration:underline}
+.table-scroll table{min-width:2100px}
+@media(max-width:800px){.chart-controls{justify-content:flex-end}.band-select{font-size:10px}}
