@@ -26,11 +26,13 @@ def _forecasts(run_dir: Path) -> pd.DataFrame:
 
 
 def merge(run_dirs: list[str | Path], dataset_path: str | Path, out_dir: str | Path,
-          baseline_model: str | None = None, exclude_models: set[str] | None = None) -> Path:
+          baseline_model: str | None = None, exclude_models: set[str] | None = None,
+          replace_models: set[str] | None = None) -> Path:
     if len(run_dirs) < 2:
         raise ValueError("합칠 백테스트 결과가 최소 2개 필요")
     ds = DatasetSpec(load_json(dataset_path))
     excluded = exclude_models or set()
+    replaceable = replace_models or set()
     manifests, frames, models = [], [], {}
     for path in map(Path, run_dirs):
         manifest = load_json(path / "manifest.json")
@@ -52,8 +54,13 @@ def merge(run_dirs: list[str | Path], dataset_path: str | Path, out_dir: str | P
         if predicted != set(completed):
             raise ValueError(f"{path}: 완료되지 않은 모델의 예측 포함 {sorted(predicted - set(completed))}")
         overlap = set(models) & set(completed)
-        if overlap:
+        if overlap - replaceable:
             raise ValueError(f"{path}: 모델 ID 중복 {sorted(overlap)}")
+        if overlap:
+            # A later, explicitly selected rerun replaces only its own model rows.
+            frames = [old[~old["model_id"].isin(overlap)].copy() for old in frames]
+            for model_id in overlap:
+                del models[model_id]
         models.update(completed)
         frame.insert(0, "source_run_id", frame["run_id"])
         frames.append(frame)
@@ -88,6 +95,7 @@ def merge(run_dirs: list[str | Path], dataset_path: str | Path, out_dir: str | P
               "dataset_spec_hash": manifests[0]["dataset_spec_hash"],
               "data_sha256": manifests[0]["data_sha256"], "origins": manifests[0]["origins"],
               "source_runs": [str(Path(p)) for p in run_dirs], "excluded_models": sorted(excluded),
+              "replaced_models": sorted(replaceable),
               "models": models,
               "baseline_model": baseline_model,
               "common_sample": {"models": compared, "rows_per_model": len(shared)},
@@ -104,8 +112,10 @@ def main() -> None:
     ap.add_argument("--out", required=True, help="병합 결과 디렉터리")
     ap.add_argument("--baseline-model")
     ap.add_argument("--exclude-models", nargs="*", default=[], help="이전 모델을 결과에서 제외하고 병합")
+    ap.add_argument("--replace-models", nargs="*", default=[], help="뒤에 오는 재실행 결과로 동일 모델 ID 교체")
     args = ap.parse_args()
-    print(merge(args.runs, args.dataset, args.out, args.baseline_model, set(args.exclude_models)))
+    print(merge(args.runs, args.dataset, args.out, args.baseline_model,
+                set(args.exclude_models), set(args.replace_models)))
 
 
 if __name__ == "__main__":

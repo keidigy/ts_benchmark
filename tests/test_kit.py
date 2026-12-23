@@ -278,6 +278,26 @@ def test_staged_training_and_full_fm_inference(ws: Path):
     assert set(merged_metrics["model_id"]) == {"ag_seasonal_naive", "ag_direct_tabular_cov", "hf_chronos2"}
     assert merged_metrics["n"].nunique() == 1
 
+    # Replacing a checkpoint must remove its old forecast rows and preserve every other model.
+    replacement = ws / "runs/fm_replacement"
+    replacement.mkdir()
+    replacement_fc = pd.read_csv(fm_out / "forecasts.csv")
+    replacement_fc["p50"] += 10
+    replacement_fc["mean"] += 10
+    replacement_fc.to_csv(replacement / "forecasts.csv", index=False)
+    replacement_manifest = json.loads((fm_out / "manifest.json").read_text("utf-8"))
+    replacement_manifest["models"]["hf_chronos2"]["spec_hash"] = "replacement-checkpoint"
+    (replacement / "manifest.json").write_text(json.dumps(replacement_manifest), "utf-8")
+    updated = merge([ml_out, fm_out, replacement], ws / job["dataset"],
+                    ws / "runs/combined_replaced", "ag_seasonal_naive",
+                    replace_models={"hf_chronos2"})
+    updated_fc = pd.read_parquet(updated / "forecasts.parquet")
+    assert updated_fc.groupby("model_id").size().to_dict() == pd.read_parquet(
+        merged / "forecasts.parquet").groupby("model_id").size().to_dict()
+    assert (abs(updated_fc.loc[updated_fc.model_id == "hf_chronos2", "p50"].to_numpy()
+                - replacement_fc["p50"].to_numpy()) < 1e-9).all()
+    assert json.loads((updated / "manifest.json").read_text("utf-8"))["models"]["hf_chronos2"]["spec_hash"] == "replacement-checkpoint"
+
     spec_path = ws / "configs/models/ag_direct_tabular_cov.json"
     spec = json.loads(spec_path.read_text("utf-8"))
     spec["version"] = "changed"

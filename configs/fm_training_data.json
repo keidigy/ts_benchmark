@@ -40,6 +40,15 @@
     "weight_file": "model.safetensors",
     "weight_commit": "f874018d127a6c42ee270df9603d860e299a6345"
   },
+  "Datadog/Toto-2.0-313m": {
+    "through": "2026-04-14",
+    "estimated": true,
+    "basis": "weight_upload",
+    "note": "전체 학습 데이터의 종료일은 공개되지 않았습니다. 표시 날짜는 벤치마크에 고정된 공식 모델의 model.safetensors 업로드일이며, 실제 학습 데이터 종료일이 아닙니다.",
+    "source": "https://huggingface.co/Datadog/Toto-2.0-313m/commit/d9ac320e8e6dc64c6e5511ed833e00384b3ca915",
+    "weight_file": "model.safetensors",
+    "weight_commit": "d9ac320e8e6dc64c6e5511ed833e00384b3ca915"
+  },
   "Datadog/Toto-2.0-22m": {
     "through": "2026-04-14",
     "estimated": true,

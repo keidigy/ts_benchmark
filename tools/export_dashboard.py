@@ -24,7 +24,7 @@ def write_json(path: Path, value: object) -> None:
     path.write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False), "utf-8")
 
 
-def model_label(model_id: str) -> str:
+def model_label(model_id: str, record: dict | None = None) -> str:
     names = {
         "chronos2": "Chronos-2", "chronos3_mini": "Chronos-3 mini", "chronos3_small": "Chronos-3 small",
         "t0_gamma": "t0-gamma", "timesfm3": "TimesFM 3", "timestral_209m": "Timestral 209M",
@@ -37,7 +37,12 @@ def model_label(model_id: str) -> str:
         "theta": "Theta", "tide": "TiDE", "wavenet": "WaveNet",
     }
     bare = model_id.removeprefix("hf_").removeprefix("ag_").removesuffix("_cov")
-    return names.get(bare, bare.replace("_", " ").title()) + (" + cov" if model_id.endswith("_cov") else "")
+    label = names.get(bare, bare.replace("_", " ").title())
+    if bare == "toto2" and record is not None:
+        spec = model_spec_for_record(model_id, record)
+        if spec:
+            label += " 313M" if spec["artifact"]["repo_id"].endswith("313m") else " 22M"
+    return label + (" + cov" if model_id.endswith("_cov") else "")
 
 
 def safetensors_parameter_count(local_dir: Path) -> int | None:
@@ -57,16 +62,22 @@ def safetensors_parameter_count(local_dir: Path) -> int | None:
     return total
 
 
+def model_spec_for_record(model_id: str, record: dict) -> dict | None:
+    """Use the checkpoint spec recorded by the run, including archived specs."""
+    for path in (ROOT / "configs/models" / f"{model_id}.json",
+                 ROOT / "configs/archive/models" / f"{model_id}.json"):
+        if path.is_file():
+            spec = load_json(path)
+            if canonical_hash(spec) == record.get("spec_hash"):
+                return spec
+    return None
+
+
 def model_parameter_count(model_id: str, record: dict, cache: dict[str, int | None]) -> int | None:
     if not model_id.startswith("hf_"):
         return None
-    config_path = ROOT / "configs/models" / f"{model_id}.json"
-    if not config_path.is_file():
-        config_path = ROOT / "configs/archive/models" / f"{model_id}.json"
-    if not config_path.is_file():
-        return None
-    spec = load_json(config_path)
-    if canonical_hash(spec) != record.get("spec_hash"):
+    spec = model_spec_for_record(model_id, record)
+    if spec is None:
         return None
     relative_dir = spec.get("artifact", {}).get("local_dir")
     if not relative_dir:
@@ -78,15 +89,13 @@ def model_parameter_count(model_id: str, record: dict, cache: dict[str, int | No
     return cache[key]
 
 
-def fm_training_info(model_id: str) -> dict | None:
+def fm_training_info(model_id: str, record: dict) -> dict | None:
     if not model_id.startswith("hf_"):
         return None
-    config_path = ROOT / "configs/models" / f"{model_id}.json"
-    if not config_path.is_file():
-        config_path = ROOT / "configs/archive/models" / f"{model_id}.json"
-    if not config_path.is_file():
+    spec = model_spec_for_record(model_id, record)
+    if spec is None:
         return None
-    repo_id = load_json(config_path).get("artifact", {}).get("repo_id")
+    repo_id = spec.get("artifact", {}).get("repo_id")
     return TRAINING_DATA.get(repo_id, {"through": None, "note": "학습 데이터의 마지막 시점이 확인되지 않았습니다.",
                                        "source": f"https://huggingface.co/{repo_id}" if repo_id else None})
 
@@ -174,11 +183,11 @@ def export(dataset_path: Path, run_dir: Path, public_dir: Path) -> Path:
         record = manifest["models"][model_id]
         if record["status"] != "completed":
             raise ValueError(f"완료되지 않은 모델: {model_id}")
-        models.append({"id": model_id, "label": model_label(model_id),
+        models.append({"id": model_id, "label": model_label(model_id, record),
                        "family": "FM" if model_id.startswith("hf_") else ("Naive" if model_id == BASELINE else "ML"),
                        "covariates": model_id.endswith("_cov"), "version": record.get("version", ""),
                        "parameterCount": model_parameter_count(model_id, record, parameter_cache),
-                       "trainingData": fm_training_info(model_id),
+                       "trainingData": fm_training_info(model_id, record),
                        "quantileGeneration": record.get("quantile_generation", "unknown")})
 
     aggregates = dict(
