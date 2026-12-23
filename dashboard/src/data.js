@@ -1,5 +1,5 @@
 const monthCache = new Map()
-export const ELO_METRIC_WEIGHTS = Object.freeze({ mae: 0.4, rmse: 0.3, smape: 0.3 })
+export const ELO_METRIC_WEIGHTS = Object.freeze({ mae: 0.25, rmse: 0.25, smape: 0.25, mase: 0.25 })
 
 export async function getJson(path) {
   const response = await fetch(path)
@@ -49,6 +49,8 @@ function eloRatings(summary, startDate, endDate) {
   // Rank complete forecasts on each metric within the same series/day. A weighted
   // mean of those ranks decides the race; Bradley–Terry turns races into Elo.
   for (const series of summary.series) {
+    const maseScale = series.maseScale
+    if (!Number.isFinite(maseScale) || maseScale <= 0) continue
     for (let day = 0; day < series.dates.length; day += 1) {
       if (series.dates[day] < startDate || series.dates[day] > endDate) continue
       const expected = series.expected[day]
@@ -59,6 +61,7 @@ function eloRatings(summary, startDate, endDate) {
         if (stats?.n[day] !== expected || ![stats.absSum?.[day], stats.squaredSum?.[day], stats.smapeSum?.[day]].every(Number.isFinite)) continue
         entrants.push({ model, mae: stats.absSum[day] / expected,
           rmse: Math.sqrt(stats.squaredSum[day] / expected), smape: stats.smapeSum[day] / expected,
+          mase: stats.absSum[day] / expected / maseScale,
           weightedRank: 0 })
         appearances[model] += 1
       }
@@ -118,8 +121,8 @@ export function scoreModels(summary, startIndex, endIndex) {
   if (!startDate || !endDate) return []
   const ratings = eloRatings(summary, startDate, endDate)
   return summary.models.map((model, modelIndex) => {
-    const maeRatios = [], rmseRatios = [], smapeRatios = []
-    let absSum = 0, squaredSum = 0, smapeSum = 0, pinballSum = 0
+    let absSum = 0, squaredSum = 0, smapeSum = 0, pinballSum = 0, crpsSum = 0
+    let maseNumerator = 0, maseObserved = 0
     let hits = 0, observed = 0, expected = 0
     let coverage33Hits = 0, coverage90Hits = 0, coverage33N = 0, coverage90N = 0
     for (const series of summary.series) {
@@ -128,38 +131,37 @@ export function scoreModels(summary, startIndex, endIndex) {
       let last = first
       while (last + 1 < series.dates.length && series.dates[last + 1] <= endDate) last += 1
       const stats = series.models[model.id]
-      const baseline = series.models[summary.baseline]
       const sum = (values) => values ? values.slice(first, last + 1).reduce((a, b) => a + b, 0) : null
-      const modelAbs = sum(stats.absSum), baseAbs = sum(baseline.absSum)
-      const modelSquared = sum(stats.squaredSum), baseSquared = sum(baseline.squaredSum)
-      const modelSmape = sum(stats.smapeSum), baseSmape = sum(baseline.smapeSum)
-      const modelN = sum(stats.n), baseN = sum(baseline.n)
-      if (baseAbs > 0) maeRatios.push(modelAbs / baseAbs)
-      if (baseSquared > 0 && modelSquared !== null && modelN > 0 && baseN > 0)
-        rmseRatios.push(Math.sqrt(modelSquared / modelN) / Math.sqrt(baseSquared / baseN))
-      if (baseSmape > 0 && modelSmape !== null) smapeRatios.push(modelSmape / baseSmape)
+      const modelAbs = sum(stats.absSum)
+      const modelSquared = sum(stats.squaredSum)
+      const modelSmape = sum(stats.smapeSum)
+      const modelN = sum(stats.n)
+      if (Number.isFinite(series.maseScale) && series.maseScale > 0) {
+        maseNumerator += modelAbs / series.maseScale
+        maseObserved += modelN
+      }
       absSum += modelAbs
       squaredSum += modelSquared || 0
       smapeSum += modelSmape || 0
       pinballSum += sum(stats.pinballSum)
+      crpsSum += sum(stats.crpsSum) || 0
       hits += sum(stats.intervalHits)
       if (stats.coverage33Hits) { coverage33Hits += sum(stats.coverage33Hits); coverage33N += modelN }
       if (stats.coverage90Hits) { coverage90Hits += sum(stats.coverage90Hits); coverage90N += modelN }
       observed += modelN
       expected += sum(series.expected)
     }
-    const average = (values) => values.length ? values.reduce((a, b) => a + b, 0) / values.length : null
     const hasSquared = summary.series.every((series) => series.models[model.id].squaredSum)
     const hasSmape = summary.series.every((series) => series.models[model.id].smapeSum)
+    const hasCrps = summary.series.every((series) => series.models[model.id].crpsSum)
     return {
       ...model,
       elo: ratings[modelIndex],
-      relativeMae: average(maeRatios),
-      relativeRmse: average(rmseRatios),
-      relativeSmape: average(smapeRatios),
       mae: observed ? absSum / observed : null,
       rmse: observed && hasSquared ? Math.sqrt(squaredSum / observed) : null,
       smape: observed && hasSmape ? 100 * smapeSum / observed : null,
+      mase: observed && maseObserved === observed ? maseNumerator / observed : null,
+      crps: observed && hasCrps ? crpsSum / observed : null,
       pinball: observed ? pinballSum / observed : null,
       intervalCoverage: observed ? hits / observed : null,
       coverage33: coverage33N ? coverage33Hits / coverage33N : null,
@@ -170,7 +172,7 @@ export function scoreModels(summary, startIndex, endIndex) {
       observations: observed,
     }
   }).sort((a, b) => (b.elo ?? -Infinity) - (a.elo ?? -Infinity)
-    || (a.relativeMae ?? Infinity) - (b.relativeMae ?? Infinity) || a.id.localeCompare(b.id))
+    || (a.mase ?? Infinity) - (b.mase ?? Infinity) || a.id.localeCompare(b.id))
     .map((row, index) => ({ ...row, rank: index + 1 }))
 }
 

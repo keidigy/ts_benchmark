@@ -31,8 +31,14 @@
 .band-select option:disabled{color:#a3b4b1}
 .training-source{color:#327f69;text-decoration:none;font-weight:700}
 .training-source:hover{text-decoration:underline}
-.table-scroll table{min-width:2100px}
+.table-scroll table{min-width:1450px}
+.table-scroll.expanded-metrics table{min-width:2200px}
+.table-actions{display:flex;align-items:center;gap:10px;margin-left:auto}
+.expand-metrics{border:1px solid #dce8e5;border-radius:7px;background:#fff;color:#327e65;padding:7px 10px;font-size:11px;font-weight:750;white-space:nowrap}
+.expand-metrics:hover{background:#eef7f1}
+.expand-metrics span{margin-left:5px;font-size:10px}
 .model-comparison-scroll table{min-width:1250px}
 .model-comparison-scroll th,.model-comparison-scroll td{min-width:108px}
 .model-comparison-scroll th:nth-child(2),.model-comparison-scroll td:nth-child(2){min-width:240px}
 @media(max-width:800px){.chart-controls{justify-content:flex-end}.band-select{font-size:10px}}
+@media(max-width:520px){.table-actions{width:100%;flex-wrap:wrap}.table-actions .search-box{flex:1;min-width:140px}}
