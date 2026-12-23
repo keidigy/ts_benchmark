@@ -21,7 +21,7 @@
 | `hf_t0_gamma` | t0-gamma | `_cov` | 미래 확정, 과거 전용 |
 | `hf_timestral_209m` | Timestral-209M | `_cov` | 미래 확정, 과거 전용 |
 | `hf_timesfm3` | TimesFM-3 | `_cov` | 미래 확정, 과거 전용 |
-| `hf_toto2` | Toto 2.0 22m | `_cov` | 미래 확정 |
+| `hf_toto2` | Toto 2.0 313M | `_cov` | 미래 확정 |
 | `hf_moirai2` | Moirai 2.0 R-small | 없음 | 없음 |
 
 같은 접두사의 `xxx`는 선언된 공변량을 모두 끄고, `xxx_cov`는 위 표의 지원 공변량만 전달한다. 미래 확정 공변량이 비어 있는 시계열도 `xxx` 예측에는 남는다. `metrics.csv`는 모델별 모든 유효 예측을, `metrics_common.csv` 또는 Parquet는 성공한 모델 모두가 예측한 동일한 행만 평가한다. 예측 대상 수와 모델 목록은 `manifest.json`의 `common_sample`에 기록한다.

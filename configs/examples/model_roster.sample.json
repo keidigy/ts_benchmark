@@ -255,7 +255,7 @@
     },
     {
       "model_id": "hf_toto2",
-      "repo_id": "Datadog/Toto-2.0-22m",
+      "repo_id": "Datadog/Toto-2.0-313m",
       "backend": "huggingface",
       "zero_shot": true,
       "covariates": false,
@@ -263,7 +263,7 @@
     },
     {
       "model_id": "hf_toto2_cov",
-      "repo_id": "Datadog/Toto-2.0-22m",
+      "repo_id": "Datadog/Toto-2.0-313m",
       "backend": "huggingface",
       "zero_shot": true,
       "covariates": true,
