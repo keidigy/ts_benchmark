@@ -65,6 +65,19 @@ def completed_run(dataset_id: str, dataset_hash: str) -> Path | None:
     return None
 
 
+def recoverable_train(dataset_id: str, dataset_hash: str) -> Path | None:
+    paths = sorted((ROOT / "runs/full38_ml_train").glob("*/manifest.json"),
+                   key=lambda path: path.stat().st_mtime, reverse=True)
+    for path in paths:
+        manifest = load_json(path)
+        saved = path.parent / "trained_models.json"
+        if (manifest.get("mode") == "train" and manifest.get("dataset_id") == dataset_id
+                and manifest.get("dataset_spec_hash") == dataset_hash and saved.is_file()
+                and 0 < len(load_json(saved)) < 23):
+            return path.parent
+    return None
+
+
 def promote(dataset_id: str, raw: dict, combined: Path) -> None:
     manifest = load_json(combined / "manifest.json")
     if manifest["dataset_spec_hash"] != canonical_hash(raw):
@@ -81,6 +94,8 @@ def refresh(dataset_id: str, no_auto_fetch: bool) -> None:
     wanted_hash = canonical_hash(raw)
     combined = completed_run(dataset_id, wanted_hash)
     if combined is None:
+        previous_stage = (load_json(STATUS).get(dataset_id, {}).get("stage") if STATUS.exists() else None)
+        resume = recoverable_train(dataset_id, wanted_hash) if previous_stage == "failed" else None
         record(dataset_id, "running", dataset_hash=wanted_hash)
         log_dir = ROOT / "runs/quantile_refresh/logs"
         log_dir.mkdir(parents=True, exist_ok=True)
@@ -91,6 +106,8 @@ def refresh(dataset_id: str, no_auto_fetch: bool) -> None:
                    "--dataset", str(planned.relative_to(ROOT))]
         if no_auto_fetch:
             command.append("--no-auto-fetch")
+        if resume:
+            command.extend(("--resume-train-dir", str(resume.relative_to(ROOT))))
         with log.open("w", encoding="utf-8") as output:
             result = subprocess.run(command, cwd=ROOT, env=env, stdout=output,
                                     stderr=subprocess.STDOUT)

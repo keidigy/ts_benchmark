@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from engine.registry import load_registry
-from engine.specs import DatasetSpec, load_json
+from engine.specs import DatasetSpec, canonical_hash, load_json
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHONS = {
@@ -99,6 +99,7 @@ def main() -> None:
     mode.add_argument("--run", action="store_true")
     ap.add_argument("--dataset", default="configs/datasets/epf_de.json")
     ap.add_argument("--no-auto-fetch", action="store_true", help="누락 가중치 자동 다운로드 비활성화")
+    ap.add_argument("--resume-train-dir", help="같은 데이터셋의 성공한 ML 학습 산출물을 재사용")
     args = ap.parse_args()
     registry = load_registry(ROOT / "configs/models")
     if len(registry) != 38:
@@ -114,13 +115,38 @@ def main() -> None:
     directory.mkdir(parents=True)
     groups = {name: [mid for mid in registry if family(mid) == name] for name in PYTHONS}
     job_flags = ["--no-auto-fetch"] if args.no_auto_fetch else []
-    train = job_file(directory, args.dataset, "train", "ml", groups["ml"])
-    trained = execute(PYTHONS["ml"], ["-m", "engine.run_job", "--job", str(train), *job_flags], directory / "ml_train.log")
-    assert_status(trained, {"trained"})
+    if args.resume_train_dir:
+        previous = ROOT / args.resume_train_dir
+        previous_manifest = load_json(previous / "manifest.json")
+        if (previous_manifest.get("mode") != "train"
+                or previous_manifest.get("dataset_id") != dataset.dataset_id
+                or previous_manifest.get("dataset_spec_hash") != canonical_hash(dataset.raw)):
+            raise RuntimeError(f"재사용할 학습 실행의 데이터셋 설정이 다름: {previous}")
+        saved = load_json(previous / "trained_models.json")
+        if not set(saved) <= set(groups["ml"]):
+            raise RuntimeError("재사용할 학습 모델 목록이 현재 레지스트리와 다름")
+        missing = [mid for mid in groups["ml"] if mid not in saved]
+        print(f"기존 ML 학습 {len(saved)}개 재사용, 실패·누락 {len(missing)}개 재학습", flush=True)
+        if missing:
+            train = job_file(directory, args.dataset, "train", "ml_resume", missing)
+            trained = execute(PYTHONS["ml"], ["-m", "engine.run_job", "--job", str(train), *job_flags],
+                              directory / "ml_resume_train.log")
+            assert_status(trained, {"trained"})
+            saved.update(load_json(trained / "trained_models.json"))
+        if set(saved) != set(groups["ml"]):
+            raise RuntimeError(f"ML 학습 산출물이 모두 준비되지 않음: {set(groups['ml']) - set(saved)}")
+        trained_file = directory / "trained_models.json"
+        trained_file.write_text(json.dumps(saved, ensure_ascii=False, indent=2) + "\n", "utf-8")
+    else:
+        train = job_file(directory, args.dataset, "train", "ml", groups["ml"])
+        trained = execute(PYTHONS["ml"], ["-m", "engine.run_job", "--job", str(train), *job_flags],
+                          directory / "ml_train.log")
+        assert_status(trained, {"trained"})
+        trained_file = trained / "trained_models.json"
     backtest = job_file(directory, args.dataset, "backtest", "ml", groups["ml"],
                         require_trained_models=True, baseline_model="ag_seasonal_naive")
     runs = [execute(PYTHONS["ml"], ["-m", "engine.run_job", "--job", str(backtest),
-                                    "--trained-models-file", str((trained / "trained_models.json").relative_to(ROOT)),
+                                    "--trained-models-file", str(trained_file.relative_to(ROOT)),
                                     *job_flags],
                     directory / "ml_backtest.log")]
     assert_status(runs[-1], {"completed"})

@@ -20,7 +20,7 @@
   "runtime": {
     "device": "cpu",
     "random_seed": 123,
-    "time_limit_sec": 1800,
+    "time_limit_sec": 10800,
     "python_packages": {
       "autogluon.timeseries": "==1.6.1"
     }
