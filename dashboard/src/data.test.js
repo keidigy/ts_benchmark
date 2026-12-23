@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { scoreModels } from './data.js'
+import { aggregateModelElo, scoreModels } from './data.js'
 
 test('relative MAE pools errors within each series before averaging across series', () => {
   const summary = {
@@ -80,4 +80,22 @@ test('coverage deviations use selected dates and nominal interval widths', () =>
   assert.ok(Math.abs(both.coverageDev33 - 0.08) < 1e-12)
   assert.equal(both.coverage90, 0.75)
   assert.ok(Math.abs(both.coverageDev90 - 0.15) < 1e-12)
+})
+
+test('model comparison sums full-period Elo across datasets and ranks by the sum', () => {
+  const makeSummary = (modelError) => ({
+    baseline: 'naive', models: [{ id: 'naive', label: 'Naive' }, { id: 'model', label: 'Model' }],
+    series: [{ dates: ['2025-01-01'], expected: [1], models: {
+      naive: { absSum: [2], squaredSum: [4], smapeSum: [0.2], pinballSum: [0], intervalHits: [1], n: [1] },
+      model: { absSum: [modelError], squaredSum: [modelError ** 2], smapeSum: [modelError / 10], pinballSum: [0], intervalHits: [1], n: [1] },
+    } }],
+  })
+  const summaries = { a: makeSummary(1), b: makeSummary(1), c: makeSummary(3) }
+  const rows = aggregateModelElo(summaries, ['a', 'b', 'c'])
+  assert.equal(rows[0].id, 'model')
+  assert.equal(rows[0].rank, 1)
+  assert.equal(rows[0].eloSum, rows[0].datasetElo.a + rows[0].datasetElo.b + rows[0].datasetElo.c)
+  assert.ok(rows[0].datasetElo.a > rows[1].datasetElo.a)
+  assert.ok(rows[0].datasetElo.c < rows[1].datasetElo.c)
+  assert.deepEqual(aggregateModelElo({ a: summaries.a }, ['a', 'b']), [])
 })

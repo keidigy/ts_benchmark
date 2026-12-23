@@ -32,4 +32,7 @@
 .training-source{color:#327f69;text-decoration:none;font-weight:700}
 .training-source:hover{text-decoration:underline}
 .table-scroll table{min-width:2100px}
+.model-comparison-scroll table{min-width:1250px}
+.model-comparison-scroll th,.model-comparison-scroll td{min-width:108px}
+.model-comparison-scroll th:nth-child(2),.model-comparison-scroll td:nth-child(2){min-width:240px}
 @media(max-width:800px){.chart-controls{justify-content:flex-end}.band-select{font-size:10px}}

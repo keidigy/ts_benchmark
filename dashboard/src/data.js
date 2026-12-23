@@ -174,6 +174,23 @@ export function scoreModels(summary, startIndex, endIndex) {
     .map((row, index) => ({ ...row, rank: index + 1 }))
 }
 
+export function aggregateModelElo(summaries, datasetIds) {
+  if (!datasetIds?.length || datasetIds.some((id) => !summaries[id])) return []
+  const byDataset = Object.fromEntries(datasetIds.map((id) => {
+    const summary = summaries[id]
+    const last = (summary.series[0]?.dates.length || 0) - 1
+    return [id, new Map(scoreModels(summary, 0, last).map((row) => [row.id, row.elo]))]
+  }))
+  const models = new Map(datasetIds.flatMap((id) => summaries[id].models.map((model) => [model.id, model])))
+  return [...models.values()].map((model) => {
+    const datasetElo = Object.fromEntries(datasetIds.map((id) => [id, byDataset[id].get(model.id) ?? null]))
+    const values = Object.values(datasetElo)
+    return { ...model, datasetElo, eloSum: values.every(Number.isFinite)
+      ? values.reduce((sum, value) => sum + value, 0) : null }
+  }).sort((a, b) => (b.eloSum ?? -Infinity) - (a.eloSum ?? -Infinity) || a.id.localeCompare(b.id))
+    .map((row, index) => ({ ...row, rank: row.eloSum == null ? null : index + 1 }))
+}
+
 export const formatNumber = (value, digits = 2) => value == null ? '—' : Number(value).toFixed(digits)
 
 export function prettyDate(date) {

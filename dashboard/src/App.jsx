@@ -1,20 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { counterpart, ELO_METRIC_WEIGHTS, formatNumber, getJson, loadWindow, prettyDate, scoreModels } from './data.js'
+import { aggregateModelElo, counterpart, ELO_METRIC_WEIGHTS, formatNumber, getJson, loadWindow, prettyDate, scoreModels } from './data.js'
 
 const familyLabel = { FM: '파운데이션', ML: '머신러닝', Naive: '기준 모델' }
 const COLORS = ['#6c91ff', '#f0a95c', '#5bd4b1', '#d98bf4', '#ff7e87', '#77c6ed', '#d0d776', '#a6a5fa', '#f2ba83', '#89d5c6']
-const chartWidth = 1000
-const chartHeight = 356
+const initialChartWidth = 1000
+const initialChartHeight = 356
 const pad = { left: 62, right: 22, top: 23, bottom: 36 }
 
 const metricHelp = {
   rank: { title: '순위', description: '선택한 테스트 기간의 Elo 점수가 높은 순서입니다.', formula: '순위 = Elo 내림차순 (동점이면 상대 MAE 오름차순)' },
+  aggregateRank: { title: '전체 순위', description: '모든 데이터셋의 전체 테스트 기간 Elo 합계로 매긴 순위입니다.', formula: '순위 = 데이터셋별 Elo 합계 내림차순', note: '한 데이터셋이라도 해당 모델의 Elo가 없으면 합계와 순위를 표시하지 않습니다.' },
   model: { title: '모델', description: '예측을 생성한 모델과 모델 계열입니다.', formula: '파운데이션 / 머신러닝 / 기준 모델' },
   covariates: { title: '공변량', description: '예측 시점까지의 이력과 예측 구간의 사전 발행 예보값을 사용하는 버전인지 표시합니다. EPF에서는 미래 가격 실측값을 입력하지 않습니다.', formula: '사용 = 사전 발행된 미래 수요·발전 예보 공변량 사용', note: 'EPF 배포 파일에는 예보별 발행 시각이 없어 실제 예측 시점에 값이 확보됐는지는 검증할 수 없습니다.' },
   parameterCount: { title: '파라미터 수', description: '파운데이션 모델의 로컬 safetensors 가중치 파일에 저장된 텐서 원소 수입니다. 같은 모델의 공변량 사용·미사용 버전은 가중치를 공유합니다.', formula: '파라미터 수 = Σ(각 가중치 텐서의 shape 차원 크기 곱)', note: '화면에는 백만(M) 단위로 반올림하며, 값이 없으면 —로 표시합니다. 머신러닝 모델은 표시하지 않습니다.' },
   trainingData: { title: 'FM 학습 데이터 기준 시점', description: '허깅페이스 공식 모델 카드가 명시한 학습 데이터 전체의 마지막 시점입니다.', formula: '공식 카드의 전체 학습 데이터 cutoff 날짜', note: '일부 원천 데이터의 날짜만 공개된 경우 전체 cutoff로 추정하지 않고 미공개로 표시합니다. 날짜만으로 이 벤치마크 데이터와의 중복 여부를 판정할 수 없습니다.' },
   elo: { title: 'Elo', description: '각 시계열·날짜에서 완전한 예측을 한 모델을 일별 MAE·RMSE·sMAPE로 각각 순위 매깁니다. 세 순위의 가중 평균이 낮은 모델이 쌍별 대결에서 이깁니다.', formula: `일별 종합 순위 = MAE 순위 × ${ELO_METRIC_WEIGHTS.mae * 100}% + RMSE 순위 × ${ELO_METRIC_WEIGHTS.rmse * 100}% + sMAPE 순위 × ${ELO_METRIC_WEIGHTS.smape * 100}%; Elo = 1000 + 400 × log₁₀(Bradley–Terry 강도 / 강도의 기하평균)`, note: '동률은 순위와 승점을 반씩 나눕니다. 점수가 무한대로 치우치지 않도록 평균 상대와 가상 무승부 1회를 더합니다.' },
+  eloSum: { title: 'Elo 합계', description: '각 데이터셋의 전체 테스트 기간에서 별도로 계산한 Elo를 모두 더한 값입니다. 높을수록 상위입니다.', formula: 'Elo 합계 = Σ(데이터셋별 Elo)', note: '모델별 표는 그래프의 기간 슬라이더와 별개로 각 데이터셋 전체 테스트 기간을 사용합니다.' },
   mae: { title: 'MAE · 평균 절대오차', description: '전체 유효 예측의 평균 오차 크기입니다. 낮을수록 좋습니다.', formula: 'MAE = Σ|실측값 − 예측 중앙값(p50)| / 유효 예측 수' },
   relativeMae: { title: '상대 MAE', description: '각 시계열의 MAE를 SeasonalNaive와 비교한 뒤 시계열 간 평균을 냅니다. 1보다 작으면 기준 모델보다 좋습니다.', formula: '상대 MAE = 시계열별 (모델 절대오차 합 / 기준 절대오차 합)의 평균' },
   rmse: { title: 'RMSE · 평균 제곱근 오차', description: '큰 오차에 더 민감한 지표입니다. 낮을수록 좋습니다.', formula: 'RMSE = √[Σ(실측값 − 예측 중앙값)² / 유효 예측 수]' },
@@ -70,7 +72,22 @@ function sampleIndices(values, limit = 850) {
 function ForecastChart({ data, summary, enabled, showActual, intervalView, loading, onSelectRange }) {
   const [hover, setHover] = useState(null)
   const [drag, setDrag] = useState(null)
+  const [size, setSize] = useState({ width: initialChartWidth, height: initialChartHeight })
+  const plotRef = useRef(null)
   const svgRef = useRef(null)
+  const chartWidth = size.width
+  const chartHeight = size.height
+  useEffect(() => {
+    const element = plotRef.current
+    if (!element) return
+    const observer = new ResizeObserver(() => {
+      const width = Math.round(element.clientWidth)
+      const height = Math.round(element.clientHeight)
+      if (width > 0 && height > 0) setSize((current) => current.width === width && current.height === height ? current : { width, height })
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
   const models = summary?.models || []
   const graph = useMemo(() => {
     if (!data?.times?.length) return null
@@ -113,7 +130,7 @@ function ForecastChart({ data, summary, enabled, showActual, intervalView, loadi
       ].join(' ')).join(' ')
     }
     return { active, indices, min: yMin, max: yMax, x, y, path, bandPath }
-  }, [data, enabled, models, showActual, intervalView])
+  }, [data, enabled, models, showActual, intervalView, chartWidth, chartHeight])
 
   function pointerX(event) {
     const rect = svgRef.current.getBoundingClientRect()
@@ -142,7 +159,7 @@ function ForecastChart({ data, summary, enabled, showActual, intervalView, loadi
     setDrag(null)
   }
 
-  return <div className="plot-wrap">
+  return <div className="plot-wrap" ref={plotRef}>
     {loading && <div className="plot-loading">선택한 기간의 예측값을 불러오는 중…</div>}
     {!loading && !graph && <div className="plot-loading">표시할 예측값이 없습니다.</div>}
     {graph && <>
@@ -183,8 +200,28 @@ function ForecastChart({ data, summary, enabled, showActual, intervalView, loadi
   </div>
 }
 
-function Leaderboard({ scores, summary, mode, selectedModel, onSelect, familyFilter, setFamilyFilter, search, setSearch }) {
+function Leaderboard({ scores, summary, mode, datasets, loading, loadError, selectedModel, onSelect, familyFilter, setFamilyFilter, search, setSearch }) {
   const visible = scores.filter((row) => (familyFilter === '전체' || row.family === familyFilter) && `${row.label} ${row.id}`.toLowerCase().includes(search.toLowerCase()))
+  if (mode === 'model') return <section className="table-card">
+    <div className="section-heading table-heading"><div><h2>모델 순위 비교</h2><p>각 데이터셋 전체 테스트 기간 Elo의 합계 · 높을수록 상위</p></div><span className="count-pill">{visible.length} / {scores.length} 모델</span></div>
+    <div className="table-toolbar"><div className="segmented small">{['전체', 'FM', 'ML', 'Naive'].map((family) => <button key={family} className={familyFilter === family ? 'active' : ''} onClick={() => setFamilyFilter(family)}>{familyLabel[family] || family}</button>)}</div><label className="search-box"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="모델 검색" /></label></div>
+    <div className="table-scroll model-comparison-scroll"><table><thead><tr>
+      <MetricHeader name="aggregateRank" label="순위" /><MetricHeader name="model" label="모델" /><MetricHeader name="covariates" label="공변량" /><MetricHeader name="parameterCount" label="파라미터 수" /><MetricHeader name="trainingData" label="FM 학습 기준" /><MetricHeader name="eloSum" label="Elo 합계 ↓" />
+      {datasets.map((dataset) => <MetricHeader key={dataset.id} name="elo" label={`${dataset.label} Elo`} />)}
+    </tr></thead><tbody>{visible.map((row) => <tr key={row.id} className={row.id === selectedModel ? 'selected-row' : ''} onClick={() => onSelect(row.id)} tabIndex="0" onKeyDown={(event) => { if (event.key === 'Enter') onSelect(row.id) }}>
+      <td><span className={row.rank != null && row.rank <= 3 ? 'rank top-rank' : 'rank'}>{row.rank == null ? '—' : String(row.rank).padStart(2, '0')}</span></td>
+      <td><div className="model-cell"><span className="model-dot" style={{ background: modelColor(row.id, summary.models) }} /><div><strong>{row.label}</strong><small>{familyLabel[row.family]}</small></div></div></td>
+      <td><span className={`covariate-badge ${row.covariates ? 'uses-covariates' : 'no-covariates'}`}>{row.covariates ? '사용' : '미사용'}</span></td>
+      <td title={row.parameterCount == null ? undefined : `${row.parameterCount.toLocaleString('ko-KR')}개`}>{row.family === 'FM' ? formatParameterCount(row.parameterCount) : '—'}</td>
+      <td title={row.trainingData?.note || undefined}>{row.family === 'FM' ? <a className="training-source" href={row.trainingData?.source || undefined} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>{row.trainingData?.through || '미공개'}</a> : '—'}</td>
+      <td><strong className="score-number">{formatNumber(row.eloSum, 0)}</strong></td>
+      {datasets.map((dataset) => <td key={dataset.id}>{formatNumber(row.datasetElo[dataset.id], 0)}</td>)}
+    </tr>)}</tbody></table>
+      {loading && <p className="table-empty">전체 데이터셋 Elo를 불러오는 중입니다.</p>}
+      {!loading && loadError && <p className="table-empty">전체 Elo를 불러오지 못했습니다: {loadError}</p>}
+      {!loading && !loadError && visible.length === 0 && <p className="table-empty">검색 조건에 맞는 모델이 없습니다.</p>}
+    </div>
+  </section>
   return <section className="table-card">
     <div className="section-heading table-heading"><div><h2>{mode === 'dataset' ? '모델 리더보드' : '모델 순위 비교'}</h2><p>일별 MAE·RMSE·sMAPE 가중 순위 대결로 계산한 Elo · 높을수록 상위</p></div><span className="count-pill">{visible.length} / {scores.length} 모델</span></div>
     <div className="table-toolbar"><div className="segmented small">{['전체', 'FM', 'ML', 'Naive'].map((family) => <button key={family} className={familyFilter === family ? 'active' : ''} onClick={() => setFamilyFilter(family)}>{familyLabel[family] || family}</button>)}</div><label className="search-box"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="모델 검색" /></label></div>
@@ -269,6 +306,9 @@ export default function App() {
   const [catalog, setCatalog] = useState(null)
   const [datasetId, setDatasetId] = useState('')
   const [summary, setSummary] = useState(null)
+  const [modelSummaries, setModelSummaries] = useState({})
+  const [modelLoading, setModelLoading] = useState(false)
+  const [modelError, setModelError] = useState('')
   const [mode, setMode] = useState('dataset')
   const [selectedModel, setSelectedModel] = useState('')
   const [range, setRange] = useState([0, 0])
@@ -284,6 +324,29 @@ export default function App() {
 
   useEffect(() => { getJson('/api/data/index.json').then((value) => { setCatalog(value); setDatasetId(value.datasets[0]?.id || '') }).catch((e) => setError(e.message)) }, [])
   useEffect(() => {
+    if (mode !== 'model') return
+    let active = true
+    setModelLoading(true)
+    async function refreshModelScores() {
+      try {
+        const nextCatalog = await getJson('/api/data/index.json')
+        const entries = await Promise.all(nextCatalog.datasets.map(async ({ id }) =>
+          [id, await getJson(`/api/data/${id}/summary.json`)]))
+        if (!active) return
+        setCatalog(nextCatalog)
+        setModelSummaries(Object.fromEntries(entries))
+        setModelError('')
+      } catch (cause) {
+        if (active) setModelError(cause.message)
+      } finally {
+        if (active) setModelLoading(false)
+      }
+    }
+    refreshModelScores()
+    const timer = setInterval(refreshModelScores, 60_000)
+    return () => { active = false; clearInterval(timer) }
+  }, [mode])
+  useEffect(() => {
     if (!datasetId) return
     let active = true
     setError('')
@@ -294,8 +357,14 @@ export default function App() {
       const initial = [0, Math.max(0, days - 1)]
       setRange(initial)
       const scores = scoreModels(value, ...initial)
-      setSelectedModel(scores[0]?.id || '')
-      setEnabled(new Set([...scores.slice(0, 5).map((item) => item.id), value.baseline]))
+      if (mode === 'model') {
+        const id = selectedModel || scores[0]?.id
+        const pairId = id ? counterpart(id, value.models)?.id : null
+        setEnabled(new Set([id, pairId].filter(Boolean)))
+      } else {
+        setSelectedModel(scores[0]?.id || '')
+        setEnabled(new Set([...scores.slice(0, 5).map((item) => item.id), value.baseline]))
+      }
     }).catch((e) => { if (active) setError(e.message) })
     return () => { active = false }
   }, [datasetId])
@@ -306,9 +375,12 @@ export default function App() {
   const startDate = days[range[0]] || ''
   const endDate = days[range[1]] || ''
   const scores = useMemo(() => scoreModels(summary, ...range), [summary, range])
-  const selected = scores.find((row) => row.id === selectedModel) || scores[0]
+  const modelDatasetIds = catalog?.datasets.map((item) => item.id) || []
+  const modelScores = useMemo(() => aggregateModelElo(modelSummaries, modelDatasetIds), [modelSummaries, catalog])
+  const displayedScores = mode === 'model' ? modelScores : scores
+  const selected = displayedScores.find((row) => row.id === selectedModel) || displayedScores[0]
   const pair = selected && summary ? counterpart(selected.id, summary.models) : null
-  const pairScore = scores.find((row) => row.id === pair?.id)
+  const pairScore = displayedScores.find((row) => row.id === pair?.id)
 
   useEffect(() => {
     if (!summary || summary.dataset.id !== datasetId || !seriesKey || !startDate || !endDate) return
@@ -334,7 +406,7 @@ export default function App() {
   function chooseModel(id) {
     setSelectedModel(id)
     if (mode === 'model') {
-      const counterpartId = counterpart(id, summary.models)?.id
+      const counterpartId = counterpart(id, summary?.models || [])?.id
       setEnabled(new Set([id, ...(counterpartId ? [counterpartId] : [])]))
     } else setEnabled((current) => new Set(current.has(id) ? [...current].filter((item) => item !== id) : [...current, id]))
   }
@@ -346,24 +418,27 @@ export default function App() {
     if (start >= 0 && end >= start) setRange([start, end])
   }
   function downloadCsv() {
-    const rows = [['rank', 'model_id', 'family', 'covariates', 'parameter_count', 'fm_training_data_through', 'elo', 'mae', 'relative_mae', 'rmse', 'relative_rmse', 'smape_percent', 'relative_smape', 'mean_pinball', 'interval_coverage', 'coverage_33', 'coverage_dev_33', 'coverage_90', 'coverage_dev_90', 'run_coverage'], ...scores.map((row) => [row.rank, row.id, row.family, row.covariates, row.parameterCount, row.trainingData?.through || '', row.elo, row.mae, row.relativeMae, row.rmse, row.relativeRmse, row.smape, row.relativeSmape, row.pinball, row.intervalCoverage, row.coverage33, row.coverageDev33, row.coverage90, row.coverageDev90, row.runCoverage])]
+    const rows = mode === 'model'
+      ? [['rank', 'model_id', 'family', 'covariates', 'parameter_count', 'fm_training_data_through', 'elo_sum', ...modelDatasetIds.map((id) => `${id}_elo`)],
+        ...modelScores.map((row) => [row.rank, row.id, row.family, row.covariates, row.parameterCount, row.trainingData?.through || '', row.eloSum, ...modelDatasetIds.map((id) => row.datasetElo[id])])]
+      : [['rank', 'model_id', 'family', 'covariates', 'parameter_count', 'fm_training_data_through', 'elo', 'mae', 'relative_mae', 'rmse', 'relative_rmse', 'smape_percent', 'relative_smape', 'mean_pinball', 'interval_coverage', 'coverage_33', 'coverage_dev_33', 'coverage_90', 'coverage_dev_90', 'run_coverage'], ...scores.map((row) => [row.rank, row.id, row.family, row.covariates, row.parameterCount, row.trainingData?.through || '', row.elo, row.mae, row.relativeMae, row.rmse, row.relativeRmse, row.smape, row.relativeSmape, row.pinball, row.intervalCoverage, row.coverage33, row.coverageDev33, row.coverage90, row.coverageDev90, row.runCoverage])]
     const blob = new Blob([rows.map((row) => row.join(',')).join('\n')], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
-    const link = document.createElement('a'); link.href = url; link.download = `${datasetId}_${startDate}_${endDate}_leaderboard.csv`; link.click(); URL.revokeObjectURL(url)
+    const link = document.createElement('a'); link.href = url; link.download = mode === 'model' ? 'all_datasets_elo_leaderboard.csv' : `${datasetId}_${startDate}_${endDate}_leaderboard.csv`; link.click(); URL.revokeObjectURL(url)
   }
   const legendModels = (summary?.models || []).filter((model) => `${model.label} ${model.id}`.toLowerCase().includes(legendSearch.toLowerCase()))
 
   return <div className="app-shell">
     <header className="topbar"><div className="brand"><span className="brand-mark"><span /></span><div><strong>TS BENCHMARK</strong></div></div><div className="topbar-right"><span className="live-dot" />백테스트 <span className="version-pill">v1.0</span></div></header>
     <main className="main-container">
-      <div className="page-intro"><div><h1>예측을 한눈에, <em>성능은 정확하게.</em></h1><p>같은 테스트 시점에서 {summary?.models.length || '여러'}개 모델의 예측을 비교하고, 선택한 기간의 순위를 확인하세요.</p></div><button className="outline-button export-button" onClick={downloadCsv} disabled={!scores.length}><span>↓</span> CSV 내보내기</button></div>
+      <div className="page-intro"><div><h1>예측을 한눈에, <em>성능은 정확하게.</em></h1><p>{mode === 'model' ? '데이터셋별 Elo와 전체 합산 순위를 비교하세요.' : `같은 테스트 시점에서 ${summary?.models.length || '여러'}개 모델의 예측을 비교하고, 선택한 기간의 순위를 확인하세요.`}</p></div><button className="outline-button export-button" onClick={downloadCsv} disabled={!displayedScores.length}><span>↓</span> CSV 내보내기</button></div>
       {error && <div className="error-banner">데이터를 불러오지 못했습니다: {error}</div>}
-      <div className="modebar"><div className="segmented mode-segment"><button className={mode === 'dataset' ? 'active' : ''} onClick={() => switchMode('dataset')}>▦ &nbsp;데이터셋별</button><button className={mode === 'model' ? 'active' : ''} onClick={() => switchMode('model')}>◉ &nbsp;모델별</button></div><div className="modebar-selects"><label>데이터셋<select value={datasetId} onChange={(event) => chooseDataset(event.target.value)}>{catalog?.datasets.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>{mode === 'model' && <label>모델<select value={selected?.id || ''} onChange={(event) => chooseModel(event.target.value)}>{scores.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}</select></label>}</div></div>
-      <div className="summary-strip compact"><div className="summary-item"><span>비교 모델</span><strong>{summary?.models.length || 0}<i>개</i></strong><small>파운데이션 {summary?.models.filter((m) => m.family === 'FM').length || 0} · 머신러닝·기준 {summary?.models.filter((m) => m.family !== 'FM').length || 0}</small></div><div className="summary-item highlight"><span>{mode === 'model' ? '선택 모델 순위' : '현재 1위 모델'}</span><strong>{mode === 'model' ? `#${selected?.rank || '—'}` : (scores[0]?.label || '—')}</strong><small>{mode === 'model' ? selected?.label : `Elo ${formatNumber(scores[0]?.elo, 0)}`}</small></div></div>
+      <div className="modebar"><div className="segmented mode-segment"><button className={mode === 'dataset' ? 'active' : ''} onClick={() => switchMode('dataset')}>▦ &nbsp;데이터셋별</button><button className={mode === 'model' ? 'active' : ''} onClick={() => switchMode('model')}>◉ &nbsp;모델별</button></div><div className="modebar-selects"><label>{mode === 'model' ? '그래프 데이터셋' : '데이터셋'}<select value={datasetId} onChange={(event) => chooseDataset(event.target.value)}>{catalog?.datasets.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>{mode === 'model' && <label>모델<select value={selected?.id || ''} onChange={(event) => chooseModel(event.target.value)}>{modelScores.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}</select></label>}</div></div>
+      <div className="summary-strip compact"><div className="summary-item"><span>비교 모델</span><strong>{mode === 'model' ? modelScores.length : summary?.models.length || 0}<i>개</i></strong><small>파운데이션 {mode === 'model' ? modelScores.filter((m) => m.family === 'FM').length : summary?.models.filter((m) => m.family === 'FM').length || 0} · 머신러닝·기준 {mode === 'model' ? modelScores.filter((m) => m.family !== 'FM').length : summary?.models.filter((m) => m.family !== 'FM').length || 0}</small></div><div className="summary-item highlight"><span>{mode === 'model' ? '선택 모델 전체 순위' : '현재 1위 모델'}</span><strong>{mode === 'model' ? `#${selected?.rank || '—'}` : (scores[0]?.label || '—')}</strong><small>{mode === 'model' ? `${selected?.label || '—'} · Elo 합계 ${formatNumber(selected?.eloSum, 0)}` : `Elo ${formatNumber(scores[0]?.elo, 0)}`}</small></div></div>
       <section className="chart-section"><div className="section-heading chart-heading"><div><h2>{summary?.dataset.label || '데이터셋'}</h2><p>{prettyDate(startDate)} — {prettyDate(endDate)}</p></div><div className="chart-controls"><div className="chart-key"><span><i className="key-line actual-key" /> 실측</span><span><i className="key-line fm-key" /> 파운데이션</span><span><i className="key-line ml-key" /> 머신러닝 / 기준</span></div><label className="band-select">예측 표시<select value={summary?.availableBands?.includes(intervalView) ? intervalView : "p50"} onChange={(event) => setIntervalView(event.target.value)}><option value="p50">P50</option><option value="33" disabled={!summary?.availableBands?.includes("33")}>P33–66</option><option value="90" disabled={!summary?.availableBands?.includes("90")}>P05–95</option></select></label></div></div><div className="chart-layout"><div className="chart-main"><ForecastChart data={windowData} summary={summary} enabled={enabled} showActual={showActual} intervalView={summary?.availableBands?.includes(intervalView) ? intervalView : "p50"} loading={loading} onSelectRange={zoomToDates} /><div className="range-panel"><div className="range-top"><div><strong>테스트 기간 탐색</strong><span>{prettyDate(startDate)} <b>→</b> {prettyDate(endDate)}</span></div><div className="quick-ranges">{[[7, '7일'], [14, '14일'], [30, '30일'], [90, '90일'], [days.length, '전체']].map(([length, label]) => <button key={label} className={range[1] - range[0] + 1 === length ? 'active' : ''} onClick={() => setRecent(length)}>{label}</button>)}</div></div><RangeSlider range={range} max={days.length - 1} onChange={setRange} /></div></div><aside className="legend-panel"><div className="legend-head"><div><strong>모델 표시</strong><span>{enabled.size} / {summary?.models.length || 0} 선택됨</span></div><button onClick={() => setEnabled(new Set(summary?.models.map((item) => item.id) || []))}>전체</button></div><label className="legend-search"><span>⌕</span><input value={legendSearch} onChange={(event) => setLegendSearch(event.target.value)} placeholder="모델 찾기" /></label><label className="legend-row actual-toggle"><input type="checkbox" checked={showActual} onChange={(event) => setShowActual(event.target.checked)} /><span className="legend-swatch actual-swatch" /><span>실측값</span></label><div className="legend-groups">{['FM', 'ML', 'Naive'].map((family) => <div key={family} className="legend-group"><div className="legend-group-title">{family === 'FM' ? '파운데이션 모델' : family === 'ML' ? '머신러닝 모델' : '기준 모델'} <span>{legendModels.filter((model) => model.family === family).length}</span></div>{legendModels.filter((model) => model.family === family).map((model) => <label key={model.id} className="legend-row"><input type="checkbox" checked={enabled.has(model.id)} onChange={() => toggle(model.id)} /><span className={`legend-swatch ${family !== 'FM' ? 'dashed' : ''}`} style={{ color: modelColor(model.id, summary.models) }} /><span title={model.id}>{model.label}</span></label>)}</div>)}</div></aside></div></section>
-      {mode === 'model' && selected && <div className="model-focus"><div><h2>{selected.label}</h2><p>{familyLabel[selected.family]} · {selected.covariates ? '미래 공변량 사용' : '공변량 미사용'} · {formatNumber(selected.runCoverage * 100, 0)}% 실행률</p></div><div className="focus-stat"><span>Elo</span><strong>{formatNumber(selected.elo, 0)}</strong></div><div className="focus-stat"><span>데이터셋 내 순위</span><strong>#{selected.rank}<small> / {scores.length}</small></strong></div><div className="focus-stat"><span>대응 버전 Elo</span><strong>{pairScore ? formatNumber(pairScore.elo, 0) : '—'}</strong><small>{pair?.label || '해당 없음'}</small></div></div>}
-      <Leaderboard scores={scores} summary={summary || { models: [] }} mode={mode} selectedModel={selected?.id} onSelect={chooseModel} familyFilter={familyFilter} setFamilyFilter={setFamilyFilter} search={search} setSearch={setSearch} />
-      <div className="method-note"><span>ⓘ</span><p>Elo 순위는 선택 기간의 시계열·날짜별 MAE {ELO_METRIC_WEIGHTS.mae * 100}%·RMSE {ELO_METRIC_WEIGHTS.rmse * 100}%·sMAPE {ELO_METRIC_WEIGHTS.smape * 100}% 가중 순위로 대결한 뒤 Bradley–Terry 모형으로 적합합니다. 상대 지표는 시계열별 SeasonalNaive 대비 비율의 평균이며, sMAPE는 분모가 0이면 0으로 계산합니다. 이 화면은 과거 백테스트이며, 공변량의 실제 발행 시각을 검증할 수 없습니다. {publishedLookback && `게시된 결과의 과거 입력 상한은 ${publishedLookback.toLocaleString('ko-KR')}${summary?.dataset.frequency === 'h' ? '시간' : summary?.dataset.frequency === 'D' ? '일' : '스텝'}입니다.`} <a href="https://energybench.foretec.co/methodology.html#gate-aligned" target="_blank" rel="noreferrer">참고 방법론 ↗</a></p></div>
+      {mode === 'model' && selected && <div className="model-focus"><div><h2>{selected.label}</h2><p>{familyLabel[selected.family]} · {selected.covariates ? '미래 공변량 사용' : '공변량 미사용'} · {modelDatasetIds.length}개 데이터셋 전체 테스트 기간</p></div><div className="focus-stat"><span>Elo 합계</span><strong>{formatNumber(selected.eloSum, 0)}</strong></div><div className="focus-stat"><span>전체 순위</span><strong>#{selected.rank || '—'}<small> / {modelScores.length}</small></strong></div><div className="focus-stat"><span>대응 버전 Elo 합계</span><strong>{pairScore ? formatNumber(pairScore.eloSum, 0) : '—'}</strong><small>{pair?.label || '해당 없음'}</small></div></div>}
+      <Leaderboard scores={displayedScores} summary={summary || { models: modelScores }} mode={mode} datasets={catalog?.datasets || []} loading={modelLoading} loadError={modelError} selectedModel={selected?.id} onSelect={chooseModel} familyFilter={familyFilter} setFamilyFilter={setFamilyFilter} search={search} setSearch={setSearch} />
+      <div className="method-note"><span>ⓘ</span><p>{mode === 'model' ? '모델별 표는 각 데이터셋의 전체 테스트 기간 Elo를 합산해 순위를 매깁니다. 위 그래프의 기간 슬라이더는 표의 점수에 영향을 주지 않습니다. ' : '데이터셋별 표는 그래프에서 선택한 기간으로 점수와 순위를 계산합니다. '}Elo는 시계열·날짜별 MAE {ELO_METRIC_WEIGHTS.mae * 100}%·RMSE {ELO_METRIC_WEIGHTS.rmse * 100}%·sMAPE {ELO_METRIC_WEIGHTS.smape * 100}% 가중 순위 대결을 Bradley–Terry 모형으로 적합합니다. 이 화면은 과거 백테스트이며, 공변량의 실제 발행 시각을 검증할 수 없습니다. {publishedLookback && `게시된 결과의 과거 입력 상한은 ${publishedLookback.toLocaleString('ko-KR')}${summary?.dataset.frequency === 'h' ? '시간' : summary?.dataset.frequency === 'D' ? '일' : '스텝'}입니다.`} <a href="https://energybench.foretec.co/methodology.html#gate-aligned" target="_blank" rel="noreferrer">참고 방법론 ↗</a></p></div>
     </main>
   </div>
 }
