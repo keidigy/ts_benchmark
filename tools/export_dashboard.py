@@ -15,7 +15,7 @@ from engine.specs import DatasetSpec, canonical_hash, load_json
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = "ag_seasonal_naive"
-EXPORT_VERSION = 4
+EXPORT_VERSION = 5
 TRAINING_DATA = load_json(ROOT / "configs/fm_training_data.json")
 
 

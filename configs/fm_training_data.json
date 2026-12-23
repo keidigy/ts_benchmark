@@ -5,38 +5,66 @@
     "source": "https://huggingface.co/amazon/chronos-3-small/blob/main/TRAINING_DATA.md"
   },
   "amazon/chronos-2": {
-    "through": null,
-    "note": "공식 모델 카드에 학습 원천은 공개됐지만 전체 학습 데이터의 마지막 시점은 명시되지 않았습니다.",
-    "source": "https://huggingface.co/amazon/chronos-2"
+    "through": "2025-10-30",
+    "estimated": true,
+    "basis": "weight_upload",
+    "note": "전체 학습 데이터의 종료일은 공개되지 않았습니다. 표시 날짜는 벤치마크에 고정된 공식 모델의 model.safetensors 최종 업로드일이며, 실제 학습 데이터 종료일이 아닙니다.",
+    "source": "https://huggingface.co/amazon/chronos-2/commit/95a9710e2596287d08352589f42634fa5abdf0a7",
+    "weight_file": "model.safetensors",
+    "weight_commit": "95a9710e2596287d08352589f42634fa5abdf0a7"
   },
   "google/timesfm-3.0-pytorch": {
-    "through": null,
-    "note": "공식 카드에는 Wikipedia Pageviews 2023-11, Google Trends 2022년 말까지의 원천이 명시되지만 전체 학습 데이터의 마지막 시점은 공개되지 않았습니다.",
-    "source": "https://huggingface.co/google/timesfm-3.0-pytorch"
+    "through": "2026-08-24",
+    "estimated": true,
+    "basis": "weight_upload",
+    "note": "전체 학습 데이터의 종료일은 공개되지 않았습니다. 표시 날짜는 벤치마크에 고정된 공식 모델의 model.safetensors 최종 업로드일이며, 실제 학습 데이터 종료일이 아닙니다.",
+    "source": "https://huggingface.co/google/timesfm-3.0-pytorch/commit/6455822fd4703713f3bf9cb2845f7ba51dc65250",
+    "weight_file": "model.safetensors",
+    "weight_commit": "6455822fd4703713f3bf9cb2845f7ba51dc65250"
   },
   "mistralai/Timestral-209M": {
-    "through": null,
-    "note": "공식 모델 카드에 전체 학습 데이터의 마지막 시점이 명시되지 않았습니다.",
-    "source": "https://huggingface.co/mistralai/Timestral-209M"
+    "through": "2026-10-15",
+    "estimated": true,
+    "basis": "weight_upload",
+    "note": "전체 학습 데이터의 종료일은 공개되지 않았습니다. 표시 날짜는 벤치마크에 고정된 공식 모델의 model.safetensors 최종 업로드일이며, 실제 학습 데이터 종료일이 아닙니다.",
+    "source": "https://huggingface.co/mistralai/Timestral-209M/commit/7394bc19c4b48dfb9c0872689eed058d3216331a",
+    "weight_file": "model.safetensors",
+    "weight_commit": "7394bc19c4b48dfb9c0872689eed058d3216331a"
   },
   "NX-AI/TiRex-2": {
-    "through": null,
-    "note": "공식 모델 카드에 학습 데이터셋은 표시되지만 전체 학습 데이터의 마지막 시점은 명시되지 않았습니다.",
-    "source": "https://huggingface.co/NX-AI/TiRex-2"
+    "through": "2026-10-06",
+    "estimated": true,
+    "basis": "weight_upload",
+    "note": "전체 학습 데이터의 종료일은 공개되지 않았습니다. 표시 날짜는 벤치마크에 고정된 공식 모델의 model.safetensors 최종 업로드일이며, 실제 학습 데이터 종료일이 아닙니다.",
+    "source": "https://huggingface.co/NX-AI/TiRex-2/commit/f874018d127a6c42ee270df9603d860e299a6345",
+    "weight_file": "model.safetensors",
+    "weight_commit": "f874018d127a6c42ee270df9603d860e299a6345"
   },
   "Datadog/Toto-2.0-22m": {
-    "through": null,
-    "note": "공식 모델 카드에 전체 학습 데이터의 마지막 시점이 명시되지 않았습니다.",
-    "source": "https://huggingface.co/Datadog/Toto-2.0-22m"
+    "through": "2026-04-14",
+    "estimated": true,
+    "basis": "weight_upload",
+    "note": "전체 학습 데이터의 종료일은 공개되지 않았습니다. 표시 날짜는 벤치마크에 고정된 공식 모델의 model.safetensors 최종 업로드일이며, 실제 학습 데이터 종료일이 아닙니다.",
+    "source": "https://huggingface.co/Datadog/Toto-2.0-22m/commit/3affccf372ff82f5d200ac76fad3dbcdeb64299a",
+    "weight_file": "model.safetensors",
+    "weight_commit": "3affccf372ff82f5d200ac76fad3dbcdeb64299a"
   },
   "Salesforce/moirai-2.0-R-small": {
-    "through": null,
-    "note": "공식 모델 카드에 학습 원천은 공개됐지만 전체 학습 데이터의 마지막 시점은 명시되지 않았습니다.",
-    "source": "https://huggingface.co/Salesforce/moirai-2.0-R-small"
+    "through": "2025-08-06",
+    "estimated": true,
+    "basis": "weight_upload",
+    "note": "전체 학습 데이터의 종료일은 공개되지 않았습니다. 표시 날짜는 벤치마크에 고정된 공식 모델의 model.safetensors 최종 업로드일이며, 실제 학습 데이터 종료일이 아닙니다.",
+    "source": "https://huggingface.co/Salesforce/moirai-2.0-R-small/commit/f2ed354ddbca961d7aa80b741f35bbd6e422e9b7",
+    "weight_file": "model.safetensors",
+    "weight_commit": "f2ed354ddbca961d7aa80b741f35bbd6e422e9b7"
   },
   "theforecastingcompany/t0-gamma": {
-    "through": null,
-    "note": "공식 모델 카드에 전체 학습 데이터의 마지막 시점이 명시되지 않았습니다.",
-    "source": "https://huggingface.co/theforecastingcompany/t0-gamma"
+    "through": "2026-10-15",
+    "estimated": true,
+    "basis": "weight_upload",
+    "note": "전체 학습 데이터의 종료일은 공개되지 않았습니다. 표시 날짜는 벤치마크에 고정된 공식 모델의 model.safetensors 최종 업로드일이며, 실제 학습 데이터 종료일이 아닙니다.",
+    "source": "https://huggingface.co/theforecastingcompany/t0-gamma/commit/e08aee083778f1f32da4974c0a34276776a35c52",
+    "weight_file": "model.safetensors",
+    "weight_commit": "e08aee083778f1f32da4974c0a34276776a35c52"
   }
 }

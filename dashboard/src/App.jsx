@@ -14,7 +14,7 @@ const metricHelp = {
   model: { title: '모델', description: '예측을 생성한 모델과 모델 계열입니다.', formula: '파운데이션 / 머신러닝 / 기준 모델' },
   covariates: { title: '공변량', description: '예측 시점까지의 이력과 예측 구간의 사전 발행 예보값을 사용하는 버전인지 표시합니다. EPF에서는 미래 가격 실측값을 입력하지 않습니다.', formula: '사용 = 사전 발행된 미래 수요·발전 예보 공변량 사용', note: 'EPF 배포 파일에는 예보별 발행 시각이 없어 실제 예측 시점에 값이 확보됐는지는 검증할 수 없습니다.' },
   parameterCount: { title: '파라미터 수', description: '파운데이션 모델의 로컬 safetensors 가중치 파일에 저장된 텐서 원소 수입니다. 같은 모델의 공변량 사용·미사용 버전은 가중치를 공유합니다.', formula: '파라미터 수 = Σ(각 가중치 텐서의 shape 차원 크기 곱)', note: '화면에는 백만(M) 단위로 반올림하며, 값이 없으면 —로 표시합니다. 머신러닝 모델은 표시하지 않습니다.' },
-  trainingData: { title: 'FM 학습 데이터 기준 시점', description: '허깅페이스 공식 모델 카드가 명시한 학습 데이터 전체의 마지막 시점입니다.', formula: '공식 카드의 전체 학습 데이터 cutoff 날짜', note: '일부 원천 데이터의 날짜만 공개된 경우 전체 cutoff로 추정하지 않고 미공개로 표시합니다. 날짜만으로 이 벤치마크 데이터와의 중복 여부를 판정할 수 없습니다.' },
+  trainingData: { title: 'FM 학습 기준', description: '공식 학습 데이터 종료일이 명시된 경우 그 날짜를 표시합니다. 없으면 벤치마크에 고정된 공식 모델 가중치의 마지막 업로드일을 대용값으로 표시합니다.', formula: '명시 날짜: 공식 학습 데이터 cutoff · (E): 고정된 버전의 가중치 파일 최종 업로드일', note: '(E)는 추정 표시이며 실제 학습 데이터 종료일을 뜻하지 않습니다. 업로드일만으로 벤치마크 데이터와의 중복 여부를 판정할 수 없습니다.' },
   elo: { title: 'Elo', description: '각 시계열·날짜에서 완전한 예측을 한 모델을 일별 MAE·RMSE·sMAPE로 각각 순위 매깁니다. 세 순위의 가중 평균이 낮은 모델이 쌍별 대결에서 이깁니다.', formula: `일별 종합 순위 = MAE 순위 × ${ELO_METRIC_WEIGHTS.mae * 100}% + RMSE 순위 × ${ELO_METRIC_WEIGHTS.rmse * 100}% + sMAPE 순위 × ${ELO_METRIC_WEIGHTS.smape * 100}%; Elo = 1000 + 400 × log₁₀(Bradley–Terry 강도 / 강도의 기하평균)`, note: '동률은 순위와 승점을 반씩 나눕니다. 점수가 무한대로 치우치지 않도록 평균 상대와 가상 무승부 1회를 더합니다.' },
   eloSum: { title: 'Elo 합계', description: '각 데이터셋의 전체 테스트 기간에서 별도로 계산한 Elo를 모두 더한 값입니다. 높을수록 상위입니다.', formula: 'Elo 합계 = Σ(데이터셋별 Elo)', note: '모델별 표는 그래프의 기간 슬라이더와 별개로 각 데이터셋 전체 테스트 기간을 사용합니다.' },
   mae: { title: 'MAE · 평균 절대오차', description: '전체 유효 예측의 평균 오차 크기입니다. 낮을수록 좋습니다.', formula: 'MAE = Σ|실측값 − 예측 중앙값(p50)| / 유효 예측 수' },
@@ -51,6 +51,10 @@ function modelColor(modelId, models) {
 
 function formatParameterCount(value) {
   return value == null ? '—' : `${(value / 1_000_000).toFixed(1)}M`
+}
+
+function formatTrainingDate(value) {
+  return value?.through ? `${value.through}${value.estimated ? ' (E)' : ''}` : '미공개'
 }
 
 function sampleIndices(values, limit = 850) {
@@ -213,7 +217,7 @@ function Leaderboard({ scores, summary, mode, datasets, loading, loadError, sele
       <td><div className="model-cell"><span className="model-dot" style={{ background: modelColor(row.id, summary.models) }} /><div><strong>{row.label}</strong><small>{familyLabel[row.family]}</small></div></div></td>
       <td><span className={`covariate-badge ${row.covariates ? 'uses-covariates' : 'no-covariates'}`}>{row.covariates ? '사용' : '미사용'}</span></td>
       <td title={row.parameterCount == null ? undefined : `${row.parameterCount.toLocaleString('ko-KR')}개`}>{row.family === 'FM' ? formatParameterCount(row.parameterCount) : '—'}</td>
-      <td title={row.trainingData?.note || undefined}>{row.family === 'FM' ? <a className="training-source" href={row.trainingData?.source || undefined} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>{row.trainingData?.through || '미공개'}</a> : '—'}</td>
+      <td title={row.trainingData?.note || undefined}>{row.family === 'FM' ? <a className="training-source" href={row.trainingData?.source || undefined} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>{formatTrainingDate(row.trainingData)}</a> : '—'}</td>
       <td><strong className="score-number">{formatNumber(row.eloSum, 0)}</strong></td>
       {datasets.map((dataset) => <td key={dataset.id}>{formatNumber(row.datasetElo[dataset.id], 0)}</td>)}
     </tr>)}</tbody></table>
@@ -234,7 +238,7 @@ function Leaderboard({ scores, summary, mode, datasets, loading, loadError, sele
         <td><div className="model-cell"><span className="model-dot" style={{ background: modelColor(row.id, summary.models) }} /><div><strong>{row.label}</strong><small>{familyLabel[row.family]}</small></div></div></td>
         <td><span className={`covariate-badge ${row.covariates ? 'uses-covariates' : 'no-covariates'}`}>{row.covariates ? '사용' : '미사용'}</span></td>
         <td title={row.parameterCount == null ? undefined : `${row.parameterCount.toLocaleString('ko-KR')}개`}>{row.family === 'FM' ? formatParameterCount(row.parameterCount) : '—'}</td>
-        <td title={row.trainingData?.note || undefined}>{row.family === 'FM' ? <a className="training-source" href={row.trainingData?.source || undefined} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>{row.trainingData?.through || '미공개'}</a> : '—'}</td>
+        <td title={row.trainingData?.note || undefined}>{row.family === 'FM' ? <a className="training-source" href={row.trainingData?.source || undefined} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>{formatTrainingDate(row.trainingData)}</a> : '—'}</td>
         <td><strong className="score-number">{formatNumber(row.elo, 0)}</strong></td>
         <td>{formatNumber(row.mae)}</td><td>{row.relativeMae == null ? '—' : `${formatNumber(row.relativeMae, 3)}×`}</td>
         <td>{formatNumber(row.rmse)}</td><td>{row.relativeRmse == null ? '—' : `${formatNumber(row.relativeRmse, 3)}×`}</td>
@@ -419,9 +423,9 @@ export default function App() {
   }
   function downloadCsv() {
     const rows = mode === 'model'
-      ? [['rank', 'model_id', 'family', 'covariates', 'parameter_count', 'fm_training_data_through', 'elo_sum', ...modelDatasetIds.map((id) => `${id}_elo`)],
-        ...modelScores.map((row) => [row.rank, row.id, row.family, row.covariates, row.parameterCount, row.trainingData?.through || '', row.eloSum, ...modelDatasetIds.map((id) => row.datasetElo[id])])]
-      : [['rank', 'model_id', 'family', 'covariates', 'parameter_count', 'fm_training_data_through', 'elo', 'mae', 'relative_mae', 'rmse', 'relative_rmse', 'smape_percent', 'relative_smape', 'mean_pinball', 'interval_coverage', 'coverage_33', 'coverage_dev_33', 'coverage_90', 'coverage_dev_90', 'run_coverage'], ...scores.map((row) => [row.rank, row.id, row.family, row.covariates, row.parameterCount, row.trainingData?.through || '', row.elo, row.mae, row.relativeMae, row.rmse, row.relativeRmse, row.smape, row.relativeSmape, row.pinball, row.intervalCoverage, row.coverage33, row.coverageDev33, row.coverage90, row.coverageDev90, row.runCoverage])]
+      ? [['rank', 'model_id', 'family', 'covariates', 'parameter_count', 'fm_training_reference_date', 'elo_sum', ...modelDatasetIds.map((id) => `${id}_elo`)],
+        ...modelScores.map((row) => [row.rank, row.id, row.family, row.covariates, row.parameterCount, row.family === 'FM' ? formatTrainingDate(row.trainingData) : '', row.eloSum, ...modelDatasetIds.map((id) => row.datasetElo[id])])]
+      : [['rank', 'model_id', 'family', 'covariates', 'parameter_count', 'fm_training_reference_date', 'elo', 'mae', 'relative_mae', 'rmse', 'relative_rmse', 'smape_percent', 'relative_smape', 'mean_pinball', 'interval_coverage', 'coverage_33', 'coverage_dev_33', 'coverage_90', 'coverage_dev_90', 'run_coverage'], ...scores.map((row) => [row.rank, row.id, row.family, row.covariates, row.parameterCount, row.family === 'FM' ? formatTrainingDate(row.trainingData) : '', row.elo, row.mae, row.relativeMae, row.rmse, row.relativeRmse, row.smape, row.relativeSmape, row.pinball, row.intervalCoverage, row.coverage33, row.coverageDev33, row.coverage90, row.coverageDev90, row.runCoverage])]
     const blob = new Blob([rows.map((row) => row.join(',')).join('\n')], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a'); link.href = url; link.download = mode === 'model' ? 'all_datasets_elo_leaderboard.csv' : `${datasetId}_${startDate}_${endDate}_leaderboard.csv`; link.click(); URL.revokeObjectURL(url)
