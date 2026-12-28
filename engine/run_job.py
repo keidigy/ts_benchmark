@@ -100,6 +100,9 @@ def run(job_path: str, base_dir: str = ".", force: bool = False,
         job["trained_models"] = {**job.get("trained_models", {}), **saved}
     ds_path = base / job["dataset"]
     ds = DatasetSpec(load_json(ds_path), ds_path)
+    if ds.raw["source"].get("s3_uri"):
+        from tools.stage_s3_dataset import stage_dataset
+        stage_dataset(ds_path, base)
     reg = load_registry(base / job["model_registry_dir"])
     allowed = job.get("allowed_status", ["approved"])
     fmt = job.get("output_format", "csv")

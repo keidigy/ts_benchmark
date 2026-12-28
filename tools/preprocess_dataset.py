@@ -17,6 +17,9 @@ def main() -> None:
     base = Path(args.base_dir)
     path = base / args.dataset
     ds = DatasetSpec(load_json(path), path)
+    if ds.raw["source"].get("s3_uri"):
+        from tools.stage_s3_dataset import stage_dataset
+        stage_dataset(path, base)
     if "preprocess" not in ds.raw:
         parser.error("dataset JSON에 preprocess 블록이 없습니다")
     output, manifest = preprocess_dataset(ds, base)

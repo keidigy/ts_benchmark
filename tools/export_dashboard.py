@@ -253,7 +253,7 @@ def export(dataset_path: Path, run_dir: Path, public_dir: Path) -> Path:
                     "note": ds.raw.get("benchmark", {}).get("publication_note", "")},
         "baseline": BASELINE, "models": models, "series": series,
         "availableBands": [name for name in ("33", "90") if available_bands[name]],
-        "runId": str(run_dir.resolve()),
+        "runId": run_dir.parent.name if run_dir.name == "combined" else run_dir.name,
         "months": sorted(fc.month.unique().tolist()),
     }
     write_json(output / "summary.json", summary)

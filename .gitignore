@@ -28,3 +28,6 @@ dashboard/node_modules/
 dashboard/dist/
 data/epf/source/
 data/epf/*.parquet
+data/**/*.parquet
+data/**/*.csv
+data/**/*.source.json

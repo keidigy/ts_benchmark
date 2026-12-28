@@ -10,6 +10,7 @@ import json
 import os
 import platform
 import subprocess
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -17,12 +18,9 @@ from engine.registry import load_registry
 from engine.specs import DatasetSpec, canonical_hash, load_json
 
 ROOT = Path(__file__).resolve().parents[1]
-PYTHONS = {
-    "ml": ROOT / ".venv-ml/bin/python",
-    "fm": ROOT / ".venv-fm/bin/python",
-    "tirex": ROOT / ".venv-fm-tirex/bin/python",
-    "moirai": ROOT / ".venv-fm-moirai/bin/python",
-}
+PYTHONS = {name: Path(os.environ.get(f"TSB_PYTHON_{name.upper()}", ROOT / v / "bin/python"))
+           for name, v in {"ml": ".venv-ml", "fm": ".venv-fm", "tirex": ".venv-fm-tirex",
+                           "moirai": ".venv-fm-moirai"}.items()}
 
 
 def family(model_id: str) -> str:
@@ -38,7 +36,7 @@ def family(model_id: str) -> str:
 def environment() -> dict[str, str]:
     env = os.environ.copy()
     env.update(HF_HUB_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1",
-               MPLCONFIGDIR="/private/tmp/ts_benchmark_mpl",
+               MPLCONFIGDIR=str(Path(tempfile.gettempdir()) / "ts_benchmark_mpl"),
                TORCHINDUCTOR_CACHE_DIR=str(ROOT / "runs/torchinductor" / platform.release()))
     return env
 
@@ -108,6 +106,9 @@ def main() -> None:
     if args.check:
         return
     dataset = DatasetSpec(load_json(ROOT / args.dataset))
+    if dataset.raw["source"].get("s3_uri"):
+        from tools.stage_s3_dataset import stage_dataset
+        stage_dataset(ROOT / args.dataset, ROOT)
     if not dataset.split("train") or not dataset.split("validation"):
         raise RuntimeError("38개 전체 실행에는 train·validation 분할이 필요")
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
