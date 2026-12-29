@@ -26,6 +26,16 @@ transfer/
 *.pth
 dashboard/node_modules/
 dashboard/dist/
+artifacts/
+*.tar
+*.tar.gz
+*.tgz
+*.oci
+/configs/deployment/*.json
+!/configs/deployment/*.sample.json
+/deploy/*.json
+!/deploy/*.sample.json
+/web/deploy.json
 data/epf/source/
 data/epf/*.parquet
 data/**/*.parquet

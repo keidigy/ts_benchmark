@@ -1,0 +1,4 @@
+{
+  "web_exports_s3_prefix": "s3://PRIVATE-BUCKET/web_exports/",
+  "datasets": ["my_market"]
+}

@@ -1,0 +1,12 @@
+.git
+.venv*
+data
+processed
+model_store
+runs
+dashboard
+tests
+artifacts
+*.zip
+__pycache__
+*.pyc

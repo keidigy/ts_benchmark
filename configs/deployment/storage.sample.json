@@ -1,0 +1,10 @@
+{
+  "dataset_spec_s3_uri": "s3://PRIVATE-BUCKET/configs/datasets/my_market.json",
+  "hf_weights_s3_prefix": "s3://PRIVATE-BUCKET/model_store/hf/",
+  "hf_missing_policy": "s3_then_hub",
+  "ml_weights_s3_prefix": "s3://PRIVATE-BUCKET/model_store/trained/",
+  "train_runs_s3_prefix": "s3://PRIVATE-BUCKET/runs/full38_ml_train/",
+  "runs_s3_prefix": "s3://PRIVATE-BUCKET/runs/full38/",
+  "web_exports_s3_prefix": "s3://PRIVATE-BUCKET/web_exports/",
+  "resume_train_s3_prefix": null
+}

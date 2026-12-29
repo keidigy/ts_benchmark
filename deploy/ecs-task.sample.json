@@ -1,0 +1,32 @@
+{
+  "family": "ts-benchmark-compute",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "16384",
+  "memory": "65536",
+  "ephemeralStorage": {"sizeInGiB": 80},
+  "runtimePlatform": {"cpuArchitecture": "X86_64", "operatingSystemFamily": "LINUX"},
+  "executionRoleArn": "arn:aws:iam::<ACCOUNT_ID>:role/<ECS_EXECUTION_ROLE>",
+  "taskRoleArn": "arn:aws:iam::<ACCOUNT_ID>:role/<BENCHMARK_S3_TASK_ROLE>",
+  "containerDefinitions": [
+    {
+      "name": "compute",
+      "image": "<ACCOUNT_ID>.dkr.ecr.<REGION>.amazonaws.com/ts-benchmark-compute:<IMAGE_TAG>",
+      "essential": true,
+      "environment": [
+        {
+          "name": "TSB_STORAGE_CONFIG_S3_URI",
+          "value": "s3://PRIVATE-BUCKET/configs/deployment/storage.json"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/ts-benchmark-compute",
+          "awslogs-region": "<REGION>",
+          "awslogs-stream-prefix": "compute"
+        }
+      }
+    }
+  ]
+}
